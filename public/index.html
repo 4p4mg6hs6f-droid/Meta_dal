@@ -612,6 +612,8 @@ function tone(c,f,t0,d,v=.25,ty='sine',f2){const o=c.createOscillator(),g=c.crea
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.05)}
 function noise(c,t0,d,v,fr,ty='lowpass'){const n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
  const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type=ty;f.frequency.value=fr;const g=c.createGain();g.gain.value=v;s.connect(f);f.connect(g);g.connect(c.destination);s.start(c.currentTime+t0)}
+function stepSnd(k){const c=aud();if(!c||c.state!=='running')return;try{k?tone(c,640,0,.07,.13,'sine',930):tone(c,520,0,.07,.13,'sine',780)}catch(e){}}
+function stepTick(){const n=Math.floor(T*10/Math.PI);if(n!==lastStep){lastStep=n;if(me.mode==='walk')stepSnd(n&1)}}
 function jumpSnd(){const c=aud();if(!c)return;try{tone(c,520,0,.26,.2,'triangle',860);tone(c,780,.04,.22,.12,'triangle',1180)}catch(e){}}
 function emSfx(k){const c=aud();if(!c)return;try{
  if(k==='hi'){tone(c,880,0,.25,.22,'triangle');tone(c,1175,.14,.4,.22,'triangle')}
@@ -733,7 +735,7 @@ function mkAnimal(type){const g=new THREE.Group();
  g.scale.setScalar(1.15);S.add(g);return{g,h:h*1.15,type}}
 const AN=[['rabbit',150,520],['squirrel',460,540],['chick',300,600],['rabbit',600,200],['squirrel',-150,90],['chick',500,-150]].map(([t,x,y])=>{const a=mkAnimal(t),p=P(x,y);
  Object.assign(a,{x:p.x,z:p.z,hopT:0,hdx:0,hdz:0,hopsLeft:0,pause:0,alt:0,stuck:false,corner:0,calm:0,eat:0,hug:false,wait:Math.random()*3});a.g.position.set(a.x,0,a.z);return a});
-let holding=null,pickT=0,hugT=0,feedT=0;
+let holding=null,pickT=0,hugT=0,feedT=0,feedA=null,lastStep=0;
 const hgrass=new THREE.Group();for(let i=0;i<5;i++){const b=new THREE.Mesh(new THREE.ConeGeometry(.03,.3,5),M(i%2?'#4fae4a':'#62c05a'));b.position.set((i-2)*.02,.12,0);b.rotation.z=(i-2)*.12;hgrass.add(b)}
 hgrass.position.set(0,-.38,.05);
 const hacorn=new THREE.Group();{const b=new THREE.Mesh(new THREE.SphereGeometry(.07,8,6),M('#a0632a'));b.scale.y=1.2;hacorn.add(b);const c=new THREE.Mesh(new THREE.SphereGeometry(.075,8,5,0,Math.PI*2,0,1.2),M('#6b4020'));c.position.y=.05;hacorn.add(c)}
@@ -763,7 +765,8 @@ const ANIM={tick(dt){
  if(holding&&inBld(px[0],px[1])){const dm=(holding==='grass'?hgrass:hacorn).clone();dm.visible=true;dm.position.set(mx,.1,mz+.2);dm.rotation.set(0,0,Math.PI/2);S.add(dm);setTimeout(()=>S.remove(dm),6000);
   say(me,holding==='grass'?'병원엔 풀을 못 가져가요! 떨어뜨렸어요 🌿':'병원엔 도토리를 못 가져가요! 떨어뜨렸어요 🌰',2600);holding=null;attachHeld();pickT=1.5}
  pickT=Math.max(0,pickT-dt);feedT=Math.max(0,feedT-dt);
- me.feed=!!holding||feedT>0;
+ me.feed=feedT>0;
+ if(feedT>0&&feedA&&me.mode==='idle'){const ty=Math.atan2(feedA.x-mx,feedA.z-mz);let da=ty-me.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));me.g.rotation.y+=da*Math.min(1,dt*10)}
  // 안기
  const net=MP.live();
  if(!net&&ANIM.wasNet){ANIM.wasNet=false;AN.forEach(a=>{a.hug=false;a.hugBy=0});hugT=0;if(me.mode==='hug')me.mode='idle'}
@@ -776,7 +779,7 @@ const ANIM={tick(dt){
   a.calm=Math.max(0,a.calm-dt);const want=(a.type==='rabbit'&&holding==='grass')||(a.type==='squirrel'&&holding==='acorn');
   let vx=0,vz=0,sp=0;
   if(a.eat>0){a.eat-=dt;a.g.position.y=Math.abs(Math.sin(T*14))*.03;a.corner=0}
-  else if(want&&d<5.5){if(d>.78){vx=dx/d;vz=dz/d;sp=2.4}else{holding=null;attachHeld();a.eat=2.2;feedT=2.2;pickT=1.5;mission(a.type==='rabbit'?'rabbit':'squirrel');sfx('munch');say(a,'냠냠 😋',2000);say(me,a.type==='rabbit'?'토끼야, 풀 먹어~ 🌿':'다람쥐야, 도토리 먹어~ 🌰',2200)}}
+  else if(want&&d<5.5){if(d>.78){vx=dx/d;vz=dz/d;sp=2.4}else{holding=null;attachHeld();a.eat=2.2;feedT=2.2;feedA=a;pickT=1.5;mission(a.type==='rabbit'?'rabbit':'squirrel');sfx('munch');say(a,'냠냠 😋',2000);say(me,a.type==='rabbit'?'토끼야, 풀 먹어~ 🌿':'다람쥐야, 도토리 먹어~ 🌰',2200)}}
   else if(d<FLEE&&a.calm<=0&&!hugT){ // 도망: 조금만 가까워져도 바로, 쉬지 않고 135° / 225° 번갈아 (막히면 다른 각도)
    if(a.hopT<=0){const bx=dx/d,bz=dz/d,cand=a.alt%2===0?[135,225,180,90,270,55,305]:[225,135,180,270,90,305,55];a.alt++;let ok2=false;
     for(const dg of cand){const ang=dg*Math.PI/180,c=Math.cos(ang),sn=Math.sin(ang),hx=bx*c-bz*sn,hz=bx*sn+bz*c;
@@ -831,7 +834,7 @@ const MP=(()=>{
    else if(m.t==='staff'){stRemote({[m.k]:{on:m.on,name:m.name}})}
    else if(m.t==='u'&&m.id!==myId)add(m)
    else if(m.t==='an'){lastAn=performance.now();m.a.forEach((d,i)=>{const a=AN[i];if(!a)return;if(a.nx===undefined){a.x=d[0];a.z=d[1]}a.nx=d[0];a.nz=d[1];a.nmv=d[2];a.hugBy=d[3]})}
-   else if(m.t==='eat'){const a=AN[m.a];if(a){if(m.p===myId)sfx('munch');say(a,'냠냠 😋',2000);if(m.p===myId){holding=null;attachHeld();feedT=2.2;pickT=1.5;mission(a.type==='rabbit'?'rabbit':'squirrel');say(me,a.type==='rabbit'?'토끼야, 풀 먹어~ 🌿':'다람쥐야, 도토리 먹어~ 🌰',2200)}}}
+   else if(m.t==='eat'){const a=AN[m.a];if(a){if(m.p===myId)sfx('munch');say(a,'냠냠 😋',2000);if(m.p===myId){holding=null;attachHeld();feedT=2.2;feedA=a;pickT=1.5;mission(a.type==='rabbit'?'rabbit':'squirrel');say(me,a.type==='rabbit'?'토끼야, 풀 먹어~ 🌿':'다람쥐야, 도토리 먹어~ 🌰',2200)}}}
    else if(m.t==='hug'){const a=AN[m.a];if(a){a.hugBy=m.p;if(m.p===myId){hugT=3.5;mission('hug');sfx('hug');say(me,'꼭 안았어요 💕',2500)}}}
    else if(m.t==='rel'){const a=AN[m.a];if(a){a.hugBy=0;a.x=a.nx=m.x;a.z=a.nz=m.z;if(m.p===myId){hugT=0;if(me.mode==='hug')me.mode='idle'}}}
    else if(m.t==='s'){const p=R.get(m.id);if(p)say(p,m.s,m.ms)}
@@ -875,7 +878,7 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000
   let da=Math.atan2(dx,dz)-me.g.rotation.y;da=Math.atan2(Math.sin(da),Math.cos(da));me.g.rotation.y+=da*Math.min(1,dt*14);
   if(d<=st){p.x=tg.x;p.z=tg.z;path.shift();if(!path.length){me.mode='idle';if(pr){const r=pr;pr=null;r(true)}}}else{p.x+=dx/d*st;p.z+=dz/d*st}}
  me.g.position.y=me.mode=='lie'?.8:(me.mode=='sit'||me.mode=='read')?(me.sitY??.07):me.mode=='walk'?Math.abs(Math.sin(T*10))*.05:me.mode=='cheer'?Math.abs(Math.sin(T*7))*.32:0;
- [me,man,doc,nu1,nu2,rad].forEach(p=>pose(p,T));MP.tick(dt);ANIM.tick(dt);nu1.g.scale.y=1.35+Math.sin(T*2+2)*.01;nu2.g.scale.y=1.35+Math.sin(T*2+3)*.01;man.g.scale.y=1.35+Math.sin(T*2)*.01;doc.g.scale.y=1.35+Math.sin(T*2+1)*.01;
+ [me,man,doc,nu1,nu2,rad].forEach(p=>pose(p,T));stepTick();MP.tick(dt);ANIM.tick(dt);nu1.g.scale.y=1.35+Math.sin(T*2+2)*.01;nu2.g.scale.y=1.35+Math.sin(T*2+3)*.01;man.g.scale.y=1.35+Math.sin(T*2)*.01;doc.g.scale.y=1.35+Math.sin(T*2+1)*.01;
  me.g.rotation.x=me.mode=='lie'?-Math.PI/2:(me.tilt||0);book.visible=me.mode=='read';
  const c=me.g.position,D=9*zoom,d=D*Math.cos(camP),h=D*Math.sin(camP);
  cam.position.lerp(new THREE.Vector3(c.x+Math.sin(camA)*d,h,c.z+Math.cos(camA)*d),.1);cam.lookAt(c.x,.5,c.z);
