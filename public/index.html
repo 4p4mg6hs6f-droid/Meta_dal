@@ -604,16 +604,15 @@ function mkCtx(){const c=new(window.AudioContext||window.webkitAudioContext)();
  return c}
 function aud(){if(muted)return null;try{if(!audCtx||audCtx.state==='closed')audCtx=mkCtx();if(audCtx.state!=='running')audCtx.resume().catch(()=>{})}catch(e){}return audCtx}
 function audUnlock(){if(muted)return;try{if(audCtx&&(audCtx.state==='interrupted'||audCtx.state==='closed')){try{audCtx.close()}catch(e){}audCtx=null}aud()}catch(e){}}
-function clapSnd(){const c=aud();if(!c)return;try{const n=Math.floor(c.sampleRate*.1),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);
- for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
- const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=1800;f.Q.value=.8;
- const g=c.createGain();g.gain.value=.9;s.connect(f);f.connect(g);g.connect(c.destination);s.start()}catch(e){}}
+function clapSnd(){const c=aud();if(!c)return;try{noise(c,0,.2,.9,2200,'bandpass');noise(c,0,.05,.55,4200,'highpass');tone(c,1500,0,.09,.12,'triangle',800)}catch(e){}}
 function tone(c,f,t0,d,v=.25,ty='sine',f2){const o=c.createOscillator(),g=c.createGain(),t=c.currentTime+t0;o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.05)}
 function noise(c,t0,d,v,fr,ty='lowpass'){const n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
  const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type=ty;f.frequency.value=fr;const g=c.createGain();g.gain.value=v;s.connect(f);f.connect(g);g.connect(c.destination);s.start(c.currentTime+t0)}
-function stepSnd(k){const c=aud();if(!c||c.state!=='running')return;try{k?tone(c,640,0,.07,.13,'sine',930):tone(c,520,0,.07,.13,'sine',780)}catch(e){}}
-function stepTick(){const n=Math.floor(T*10/Math.PI);if(n!==lastStep){lastStep=n;if(me.mode==='walk')stepSnd(n&1)}}
+function stepSnd(k,v=1){const c=aud();if(!c||c.state!=='running')return;try{const g=.13*v;k?tone(c,640,0,.07,g,'sine',930):tone(c,520,0,.07,g,'sine',780)}catch(e){}}
+function stepTick(){const n=Math.floor(T*10/Math.PI);if(n!==lastStep){lastStep=n;if(me.mode==='walk')stepSnd(n&1);
+ const mp=me.g.position;MP.R.forEach((p,id)=>{if(p.mode!=='walk')return;const d=Math.hypot(p.g.position.x-mp.x,p.g.position.z-mp.z);if(d>=13)return;  // 맵 가로(약 26) 절반보다 멀면 안 들림
+  const v=Math.pow(1-d/13,1.6);if(v<.02)return;setTimeout(()=>stepSnd(n&1,v),(id%6)*45)})}}
 function jumpSnd(){const c=aud();if(!c)return;try{tone(c,520,0,.26,.2,'triangle',860);tone(c,780,.04,.22,.12,'triangle',1180)}catch(e){}}
 function emSfx(k){const c=aud();if(!c)return;try{
  if(k==='hi'){tone(c,880,0,.25,.22,'triangle');tone(c,1175,.14,.4,.22,'triangle')}
