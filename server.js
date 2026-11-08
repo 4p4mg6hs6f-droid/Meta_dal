@@ -278,7 +278,7 @@ function animalsTick(dt) {
           if (free(a.x + hx * .5, a.z + hz * .5) && free(a.x + hx * 1.2, a.z + hz * 1.2)) { a.hdx = hx; a.hdz = hz; ok2 = true; break; }
         }
         if (!ok2) { a.hdx = 0; a.hdz = 0; }
-        a.hopT = .4; a.fast = 4.1;
+        a.hopT = .4; a.fast = (a.type === 'rabbit' && np.c && np.c.h === 'bunny') ? 2.4 : 4.1;
       }
       a.hopT -= dt; vx = a.hdx; vz = a.hdz; sp = a.fast; a.wait = .4;
     } else if (a.hopT > 0) { vx = a.hdx; vz = a.hdz; sp = a.fast || 1.5; a.hopT -= dt; }
