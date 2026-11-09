@@ -348,7 +348,17 @@ const man=person({kind:'adult',skin:'#f2c9a5',hair:'#2a1f1a',top:'#5b8def',bot:'
 const doc=person({kind:'adult',skin:'#f6d3b5',hair:'#4a2c1a',top:'#7a8aa0',bot:'#4a5568',coat:true,bun:true,steth:true,s:1.35});
 const nu1=person({kind:'adult',skin:'#f2c9a5',hair:'#3a2a22',top:'#8fd6c9',bot:'#8fd6c9',bun:true,s:1.35});
 const nu2=person({kind:'adult',skin:'#f5d0b0',hair:'#6b3f2a',top:'#f6a6c1',bot:'#f6a6c1',bun:true,s:1.35});
+function addGlasses(p,c='#2b2b2b'){
+ const m=M(c),g=p.g,hy=1.11;
+ [-1,1].forEach(s=>{
+  const r=new THREE.Mesh(new THREE.TorusGeometry(.058,.009,6,18),m);
+  r.position.set(s*.085,hy,.228);g.add(r);
+  const a=new THREE.Mesh(new THREE.BoxGeometry(.01,.01,.224),m);
+  a.position.set(s*.184,hy,.124);a.rotation.y=-s*.375;g.add(a)});
+ const b=new THREE.Mesh(new THREE.BoxGeometry(.04,.009,.009),m);
+ b.position.set(0,hy+.004,.228);g.add(b)}
 man.g.position.copy(P(80,246));doc.g.position.copy(P(468,68));nu1.g.position.copy(P(72,126));nu2.g.position.copy(P(120,126));nu1.g.rotation.y=nu2.g.rotation.y=Math.PI;
+addGlasses(man,'#3a2a22');addGlasses(nu1,'#2a9d8f');
 // 엑스레이실
 fbox(341,169,512,340,.1,'#c5b8ee',-.1);hw(512,169,518,346,2.4,W);box(341,340,518,346,.6,W);
 const lampM=M('#5a2a2a');
