@@ -205,7 +205,7 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'u') {
       Object.assign(me, clean(m)); me.seen = true;
       if (typeof m.n === 'string') { const nn = m.n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24); if (nn) { me.n = nn; if (ws.cid && scores[ws.cid]) scores[ws.cid].n = nn; } }
-      if (!ws.seenOnce) { ws.seenOnce = true; logEv('접속', { id, n: me.n, 인원: players.size }); scheduleLb(); }
+      if (!ws.seenOnce) { ws.seenOnce = true; logEv('접속', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n, 인원: players.size }); scheduleLb(); }
       broadcast({ t: 'u', id, n: me.n, x: me.x, z: me.z, ry: me.ry, m: me.m, sy: me.sy, c: me.c }, ws);
     } else if (m.t === 'hi') {
       if (typeof m.cid === 'string' && /^[A-Za-z0-9]{8,40}$/.test(m.cid)) { ws.cid = m.cid; recOf(m.cid, me.seen ? me.n : undefined); sendMs(ws); scheduleLb(); }
@@ -213,7 +213,7 @@ wss.on('connection', (ws, req) => {
       if (ws.cid && typeof m.id === 'string') {
         const before = recOf(ws.cid).total;
         award(ws.cid, m.id, me.n);
-        if (recOf(ws.cid).total > before) logEv('미션', { n: me.n, m: m.id });
+        if (recOf(ws.cid).total > before) logEv('미션', { u: uidOf(ws.cid), n: me.n, m: m.id });
         sendMs(ws); scheduleLb();
       }
     } else if (m.t === 'pin') {
@@ -231,7 +231,7 @@ wss.on('connection', (ws, req) => {
       broadcast({ t: 's', id, s: m.s.slice(0, 60), ms: num(m.ms, 1500, 5000, 2600) }, ws);
     }
   });
-  ws.on('close', () => { if (me.seen) logEv('퇴장', { id, n: me.n }); for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a); players.delete(id); scheduleLb(); if (me.seen) broadcast({ t: 'bye', id }, ws); });
+  ws.on('close', () => { if (me.seen) logEv('퇴장', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n }); for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a); players.delete(id); scheduleLb(); if (me.seen) broadcast({ t: 'bye', id }, ws); });
   ws.on('error', () => {});
 });
 setInterval(() => { for (const c of wss.clients) c.cnt = 0; }, 1000);
