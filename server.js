@@ -15,7 +15,18 @@ const MIME = {
   '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon'
 };
 
-const server = http.createServer((req, res) => {
+const server = http.createServer(async (req, res) => {
+  if ((req.url || '').startsWith('/admin/log')) {            // 접속 로그 보기 (STAFF_PIN 필요)
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    let pin = '';
+    try { pin = new URL(req.url, 'http://x').searchParams.get('pin') || ''; } catch {}
+    if (!checkPin(ip, pin)) { res.writeHead(403); return res.end('forbidden'); }
+    try {
+      const rows = KV ? await kvCmd(['LRANGE', LOG_KEY, 0, 199]) : [];
+      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end((rows && rows.length ? rows.join('\n') : '기록 없음 (Upstash 미사용이면 Render Logs 탭에서 확인)'));
+    } catch (e) { res.writeHead(500); return res.end('error'); }
+  }
   let p = decodeURIComponent((req.url || '/').split('?')[0]);
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(ROOT, p));
@@ -52,6 +63,17 @@ async function kvLoad(key) {                       // 없으면 null, 오류면 
   return v ? JSON.parse(v) : null;
 }
 const kvSave = (key, obj) => kvCmd(['SET', key, JSON.stringify(obj)]);
+
+// ---------- 접속/퇴장/미션 로그 (최근 500건, IP는 저장하지 않음) ----------
+const LOG_KEY = 'dalkids:log';
+function logEv(e, d) {
+  const line = JSON.stringify({ t: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19).replace('T', ' '), e, ...d });
+  console.log(line);                                   // Render Logs 탭에도 남김
+  if (KV) fetch(UP_URL + '/pipeline', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + UP_TOK, 'Content-Type': 'application/json' },
+    body: JSON.stringify([['LPUSH', LOG_KEY, line], ['LTRIM', LOG_KEY, 0, 499]]), signal: AbortSignal.timeout(8000)
+  }).catch(() => {});
+}
 
 // ---------- 선생님 이름표 (모든 접속자에게 공유) ----------
 const STAFF_FILE = path.join(__dirname, 'staff.json');
@@ -183,12 +205,17 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'u') {
       Object.assign(me, clean(m)); me.seen = true;
       if (typeof m.n === 'string') { const nn = m.n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24); if (nn) { me.n = nn; if (ws.cid && scores[ws.cid]) scores[ws.cid].n = nn; } }
-      if (!ws.seenOnce) { ws.seenOnce = true; scheduleLb(); }
+      if (!ws.seenOnce) { ws.seenOnce = true; logEv('접속', { id, n: me.n, 인원: players.size }); scheduleLb(); }
       broadcast({ t: 'u', id, n: me.n, x: me.x, z: me.z, ry: me.ry, m: me.m, sy: me.sy, c: me.c }, ws);
     } else if (m.t === 'hi') {
       if (typeof m.cid === 'string' && /^[A-Za-z0-9]{8,40}$/.test(m.cid)) { ws.cid = m.cid; recOf(m.cid, me.seen ? me.n : undefined); sendMs(ws); scheduleLb(); }
     } else if (m.t === 'm') {
-      if (ws.cid && typeof m.id === 'string') { award(ws.cid, m.id, me.n); sendMs(ws); scheduleLb(); }
+      if (ws.cid && typeof m.id === 'string') {
+        const before = recOf(ws.cid).total;
+        award(ws.cid, m.id, me.n);
+        if (recOf(ws.cid).total > before) logEv('미션', { n: me.n, m: m.id });
+        sendMs(ws); scheduleLb();
+      }
     } else if (m.t === 'pin') {
       send(ws, { t: 'pinok', ok: checkPin(ws.ip, m.pin) });
     } else if (m.t === 'staff') {
@@ -204,7 +231,7 @@ wss.on('connection', (ws, req) => {
       broadcast({ t: 's', id, s: m.s.slice(0, 60), ms: num(m.ms, 1500, 5000, 2600) }, ws);
     }
   });
-  ws.on('close', () => { for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a); players.delete(id); scheduleLb(); if (me.seen) broadcast({ t: 'bye', id }, ws); });
+  ws.on('close', () => { if (me.seen) logEv('퇴장', { id, n: me.n }); for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a); players.delete(id); scheduleLb(); if (me.seen) broadcast({ t: 'bye', id }, ws); });
   ws.on('error', () => {});
 });
 setInterval(() => { for (const c of wss.clients) c.cnt = 0; }, 1000);
