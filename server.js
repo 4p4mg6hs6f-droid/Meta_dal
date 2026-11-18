@@ -27,8 +27,9 @@ const server = http.createServer(async (req, res) => {
       return res.end((rows && rows.length ? rows.join('\n') : '기록 없음 (Upstash 미사용이면 Render Logs 탭에서 확인)'));
     } catch (e) { res.writeHead(500); return res.end('error'); }
   }
-  let p = decodeURIComponent((req.url || '/').split('?')[0]);
-  if (p === '/') p = '/index.html';
+  let p;
+  try { p = decodeURIComponent((req.url || '/').split('?')[0]); }
+  catch { res.writeHead(400); return res.end('bad request'); }  if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(ROOT, p));
   if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end('forbidden'); }
   const rel = path.relative(ROOT, file).split(path.sep);
