@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 3000;
 // public 폴더가 있으면 거기서, 없으면(파일을 폴더 없이 올린 경우) 이 폴더에서 화면 파일을 서빙
 const PUB = path.join(__dirname, 'public');
 const ROOT = fs.existsSync(PUB) ? PUB : __dirname;
-const DENY = new Set(['scores.json', 'staff.json', 'server.js', 'package.json', 'package-lock.json', 'readme.txt', 'readme.md']);
+const DENY = new Set(['scores.json', 'staff.json', 'settings.json', 'server.js', 'package.json', 'package-lock.json', 'readme.txt', 'readme.md']);
 const MAX_PLAYERS = 50;
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -110,6 +110,20 @@ function writeStaff() {
 }
 function saveStaff() { staffDirty = true; clearTimeout(staffTimer); staffTimer = setTimeout(writeStaff, 300); }
 
+// ---------- 설정 (뷰: 기본/크리스마스 …, 모든 접속자에게 공유) ----------
+const SET_FILE = path.join(__dirname, 'settings.json'), KV_SET = 'dalkids:settings';
+const VIEWS = ['none', 'xmas'];                    // 새 뷰를 만들면 여기와 index.html 의 VIEWS 에 추가
+const settings = { view: 'none' };
+function applySettings(s) { if (s && VIEWS.includes(s.view)) settings.view = s.view; }
+try { applySettings(JSON.parse(fs.readFileSync(SET_FILE, 'utf8'))); } catch {}
+let setTimer = null, setDirty = false;
+function writeSettings() {
+  setDirty = false;
+  if (KV) return kvSave(KV_SET, settings).catch(e => { setDirty = true; console.error('settings 저장 실패:', e.message); });
+  fs.writeFile(SET_FILE, JSON.stringify(settings), () => {}); return Promise.resolve();
+}
+function saveSettings() { setDirty = true; clearTimeout(setTimer); setTimer = setTimeout(writeSettings, 300); }
+
 // ---------- 미션 점수 (접속자별 누적, scores.json 에 저장) ----------
 const SCORE_FILE = path.join(__dirname, 'scores.json');
 const MS_D = ['recep', 'news', 'sit', 'steth', 'shot', 'snack', 'cafe', 'read'];
@@ -197,7 +211,7 @@ wss.on('connection', (ws, req) => {
   ws.pid = id; ws.alive = true; ws.seen = false; ws.cnt = 0; ws.lastSay = 0;
   const me = { id, n: '친구' + id, x: 0.2, z: 4, ry: Math.PI, m: 'idle', sy: 0.07, c: { g: 'f', h: 'none', o: 'basic' }, hd: '', hg: -1 };
   players.set(id, me);
-  send(ws, { t: 'hello', id, players: [...players.values()].filter(p => p.id !== id && p.seen), staff });
+  send(ws, { t: 'hello', id, players: [...players.values()].filter(p => p.id !== id && p.seen), staff, view: settings.view });
 
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', raw => {
@@ -225,6 +239,10 @@ wss.on('connection', (ws, req) => {
       staff[m.k] = { on: m.on, name: nm || STAFF_DEF[m.k] };
       saveStaff();
       broadcast({ t: 'staff', k: m.k, on: staff[m.k].on, name: staff[m.k].name });
+    } else if (m.t === 'view') {
+      if (!VIEWS.includes(m.v) || !checkPin(ws.ip, m.pin)) return;
+      settings.view = m.v; saveSettings(); logEv('뷰', { v: m.v });
+      broadcast({ t: 'view', v: m.v });
     } else if (m.t === 'rel') {
       for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a);
     } else if (m.t === 's' && typeof m.s === 'string') {
@@ -344,9 +362,11 @@ async function boot() {
       try {
         const st = await kvLoad(KV_STAFF); if (st) applyStaff(st);
         const sc = await kvLoad(KV_SCORES); if (sc) scores = sc;
+        const vs = await kvLoad(KV_SET); if (vs) applySettings(vs);
         // 처음 연결이면(저장소가 비어 있으면) 지금 값을 한 번 저장해 둠
         if (!st) await kvSave(KV_STAFF, staff);
         if (!sc) await kvSave(KV_SCORES, scores);
+        if (!vs) await kvSave(KV_SET, settings);
         console.log('Upstash에서 불러옴: 점수 기록 ' + Object.keys(scores).length + '명');
         break;
       } catch (e) {
@@ -365,7 +385,7 @@ boot();
 let closing = false;
 async function shutdown() {
   if (closing) return; closing = true;
-  try { clearTimeout(scoreTimer); clearTimeout(staffTimer); if (scoresDirty) await writeScores(); if (staffDirty) await writeStaff(); } catch {}
+  try { clearTimeout(scoreTimer); clearTimeout(staffTimer); clearTimeout(setTimer); if (setDirty) await writeSettings(); if (scoresDirty) await writeScores(); if (staffDirty) await writeStaff(); } catch {}
   process.exit(0);
 }
 process.on('SIGTERM', shutdown);
