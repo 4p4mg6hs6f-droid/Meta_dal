@@ -939,10 +939,10 @@ function mkSnowman(s,hat){const g=new THREE.Group(),W=M('#ffffff'),K=M('#222222'
  if(hat){const h1=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.24,14),K);h1.position.y=1.9;g.add(h1);const h2=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.03,14),K);h2.position.y=1.78;g.add(h2)}
  g.scale.setScalar(s);return g}
 function mkSantaHat(){const g=new THREE.Group(),W=M('#ffffff');
- g.position.set(0,1.25,-.015);g.rotation.x=-.3;
- const br=new THREE.Mesh(new THREE.TorusGeometry(.22,.055,8,22),W);br.rotation.x=Math.PI/2;g.add(br);
- const cap=new THREE.Mesh(new THREE.ConeGeometry(.21,.44,18),M('#d62828'));cap.position.y=.22;g.add(cap);
- const pom=new THREE.Mesh(new THREE.SphereGeometry(.065,12,10),W);pom.position.y=.46;g.add(pom);
+ g.position.set(0,1.21,-.055);g.rotation.x=-.2;
+ const br=new THREE.Mesh(new THREE.TorusGeometry(.27,.055,8,24),W);br.rotation.x=Math.PI/2;g.add(br);
+ const cap=new THREE.Mesh(new THREE.ConeGeometry(.255,.48,20),M('#d62828'));cap.position.y=.24;g.add(cap);
+ const pom=new THREE.Mesh(new THREE.SphereGeometry(.07,12,10),W);pom.position.y=.5;g.add(pom);
  return g}
 function buildXmas(){XM.built=true;
  const sn=document.createElement('canvas');sn.width=sn.height=256;const sx=sn.getContext('2d');sx.fillStyle='#eef4fc';sx.fillRect(0,0,256,256);
