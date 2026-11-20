@@ -921,8 +921,9 @@ function crunchSnd(v=1,foot=0){const c=aud();if(!c||c.state!=='running')return;t
  sandNoise(c,.01,swD,swC,s.swQ,swAmp,'bandpass',swC*.72);
  const n=Math.max(6,Math.round(s.grN*Math.min(1,v)));
  for(let i=0;i<n;i++)sandNoise(c,.01+Math.random()*swD*.95,s.grMs/1000*(.6+Math.random()*.8),s.grHz*fs*(.7+Math.random()*.6),2.5+Math.random()*2.5,(.04+Math.random()*.09)*fv,'bandpass')}catch(e){}}
+const BELL_VOL=.25; // 방울소리 크기 (1 = 처음 크기, .25 = 1/4)
 function bellSnd(){const c=aud();if(!c||c.state!=='running')return;try{const fs=[2093,2349,2637,3136,3520];
- for(const [off,vol] of [[0,1],[.24,.3]])for(let i=0;i<9;i++){const f=fs[(Math.random()*fs.length)|0],t=off+i*.085+Math.random()*.04;tone(c,f,t,.9,.015*vol,'sine');tone(c,f*2.76,t,.35,.006*vol,'sine')}}catch(e){}}
+ for(const [off,vol] of [[0,1],[.24,.3]])for(let i=0;i<9;i++){const f=fs[(Math.random()*fs.length)|0],t=off+i*.085+Math.random()*.04;tone(c,f,t,.9,.03*vol*BELL_VOL,'sine');tone(c,f*2.76,t,.35,.012*vol*BELL_VOL,'sine')}}catch(e){}}
 function blobs(pts,r,mat,seg){seg=seg||[8,6];const b=new THREE.SphereGeometry(r,seg[0],seg[1]),bp=b.attributes.position.array,bn=b.attributes.normal.array,bi=b.index.array,n=bp.length/3;
  const P3=new Float32Array(n*3*pts.length),N3=new Float32Array(n*3*pts.length),I=[];
  pts.forEach((p,k)=>{const o=k*n*3;for(let i=0;i<n;i++){P3[o+i*3]=bp[i*3]+p[0];P3[o+i*3+1]=bp[i*3+1]+p[1];P3[o+i*3+2]=bp[i*3+2]+p[2];N3[o+i*3]=bn[i*3];N3[o+i*3+1]=bn[i*3+1];N3[o+i*3+2]=bn[i*3+2]}for(let j=0;j<bi.length;j++)I.push(bi[j]+k*n)});
