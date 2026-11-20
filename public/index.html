@@ -625,7 +625,7 @@ function tone(c,f,t0,d,v=.25,ty='sine',f2){const o=c.createOscillator(),g=c.crea
  g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.02);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.05)}
 function noise(c,t0,d,v,fr,ty='lowpass'){const n=Math.floor(c.sampleRate*d),b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
  const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type=ty;f.frequency.value=fr;const g=c.createGain();g.gain.value=v;s.connect(f);f.connect(g);g.connect(c.destination);s.start(c.currentTime+t0)}
-function stepSnd(k,v=1,sn){const c=aud();if(!c||c.state!=='running')return;if(sn){crunchSnd(v);return}try{const g=.13*v;k?tone(c,640,0,.07,g,'sine',930):tone(c,520,0,.07,g,'sine',780)}catch(e){}}
+function stepSnd(k,v=1,sn){const c=aud();if(!c||c.state!=='running')return;if(sn){crunchSnd(v,k);return}try{const g=.13*v;k?tone(c,640,0,.07,g,'sine',930):tone(c,520,0,.07,g,'sine',780)}catch(e){}}
 function stepTick(){const n=Math.floor(T*10/Math.PI);if(n!==lastStep){lastStep=n;if(me.mode==='walk')stepSnd(n&1,1,snowOn&&outd(me));
  const mp=me.g.position;MP.R.forEach((p,id)=>{if(p.mode!=='walk')return;const d=Math.hypot(p.g.position.x-mp.x,p.g.position.z-mp.z);if(d>=13)return;  // 맵 가로(약 26) 절반보다 멀면 안 들림
   const v=Math.pow(1-d/13,1.6);if(v<.02)return;setTimeout(()=>stepSnd(n&1,v,snowOn&&outd(p)),(id%6)*45)})}}
@@ -904,7 +904,23 @@ const XM={built:false,all:[],rects:[],bell:null,bm:[],hm:[],bc:[],star:null,halo
 const BCOL=['#ff3b3b','#ffd23f','#3bd16f','#3b8bff','#ff5fd2','#ff9a2e'];
 function applyView(v){curView=VIEWS.some(x=>x[0]===v)?v:'none';try{localStorage.setItem('dkview',curView)}catch(e){}xmasSet(curView==='xmas');if(pn.style.display==='flex'&&document.getElementById('pt').textContent===SETT)openStaff()}
 function viewPick(k){applyView(k);MP.send({t:'view',pin:stPin,v:k})}
-function crunchSnd(v=1){const c=aud();if(!c||c.state!=='running')return;try{noise(c,0,.09,.5*v,2600+Math.random()*1400,'bandpass');noise(c,0,.07,.35*v,700,'lowpass');tone(c,900+Math.random()*300,0,.06,.04*v,'sine',1700)}catch(e){}}
+// 눈 밟는 소리: 사운드 스튜디오에서 맞춘 모래 발소리 세팅 (v = 거리에 따른 크기, 멀수록 알갱이도 줄임)
+const SAND={swVol:24,swHz:2000,swMs:260,swQ:8,grN:50,grHz:1500,grMs:7,loVol:25};
+let sandBuf=null,sandCtx=null;
+function sandNoise(c,delay,dur,hz,q,vol,type,endHz){if(vol<=.0005)return;
+ const t=c.currentTime+Math.max(0,delay),d=Math.max(.005,dur),src=c.createBufferSource();src.buffer=sandBuf;
+ const f=c.createBiquadFilter();f.type=type||'bandpass';f.frequency.setValueAtTime(Math.max(50,Math.min(12000,hz)),t);
+ if(endHz)f.frequency.exponentialRampToValueAtTime(Math.max(50,Math.min(12000,endHz)),t+d);f.Q.setValueAtTime(Math.max(.2,q||1.5),t);
+ const g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(Math.min(.45,vol),t+Math.min(.008,d*.25));g.gain.exponentialRampToValueAtTime(.0001,t+d);
+ src.connect(f);f.connect(g);g.connect(c.destination);src.start(t,Math.random()*Math.max(.01,sandBuf.duration-d-.05),d+.02)}
+function crunchSnd(v=1,foot=0){const c=aud();if(!c||c.state!=='running')return;try{
+ if(!sandBuf||sandCtx!==c){sandCtx=c;sandBuf=c.createBuffer(1,c.sampleRate*2,c.sampleRate);const ch=sandBuf.getChannelData(0);for(let i=0;i<ch.length;i++)ch[i]=Math.random()*2-1}
+ const s=SAND,fs=foot?1.05:.96,fv=(foot?.92:1)*v;
+ const swAmp=s.swVol/100*.35*fv,swC=s.swHz*fs*(.92+Math.random()*.16),swD=s.swMs/1000*(.9+Math.random()*.2),loAmp=s.loVol/100*.28*fv;
+ sandNoise(c,0,.09,240*fs,.8,loAmp,'lowpass',110);
+ sandNoise(c,.01,swD,swC,s.swQ,swAmp,'bandpass',swC*.72);
+ const n=Math.max(6,Math.round(s.grN*Math.min(1,v)));
+ for(let i=0;i<n;i++)sandNoise(c,.01+Math.random()*swD*.95,s.grMs/1000*(.6+Math.random()*.8),s.grHz*fs*(.7+Math.random()*.6),2.5+Math.random()*2.5,(.04+Math.random()*.09)*fv,'bandpass')}catch(e){}}
 function bellSnd(){const c=aud();if(!c||c.state!=='running')return;try{const fs=[2093,2349,2637,3136,3520];
  for(const [off,vol] of [[0,1],[.24,.3]])for(let i=0;i<9;i++){const f=fs[(Math.random()*fs.length)|0],t=off+i*.085+Math.random()*.04;tone(c,f,t,.9,.03*vol,'sine');tone(c,f*2.76,t,.35,.012*vol,'sine')}}catch(e){}}
 function blobs(pts,r,mat,seg){seg=seg||[8,6];const b=new THREE.SphereGeometry(r,seg[0],seg[1]),bp=b.attributes.position.array,bn=b.attributes.normal.array,bi=b.index.array,n=bp.length/3;
