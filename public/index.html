@@ -938,6 +938,12 @@ function mkSnowman(s,hat){const g=new THREE.Group(),W=M('#ffffff'),K=M('#222222'
  const sc=new THREE.Mesh(new THREE.TorusGeometry(.23,.055,8,16),M('#d62828'));sc.rotation.x=Math.PI/2;sc.position.y=1.37;g.add(sc);
  if(hat){const h1=new THREE.Mesh(new THREE.CylinderGeometry(.17,.17,.24,14),K);h1.position.y=1.9;g.add(h1);const h2=new THREE.Mesh(new THREE.CylinderGeometry(.27,.27,.03,14),K);h2.position.y=1.78;g.add(h2)}
  g.scale.setScalar(s);return g}
+function mkSantaHat(){const g=new THREE.Group(),W=M('#ffffff');
+ g.position.set(0,1.25,-.015);g.rotation.x=-.3;
+ const br=new THREE.Mesh(new THREE.TorusGeometry(.22,.055,8,22),W);br.rotation.x=Math.PI/2;g.add(br);
+ const cap=new THREE.Mesh(new THREE.ConeGeometry(.21,.44,18),M('#d62828'));cap.position.y=.22;g.add(cap);
+ const pom=new THREE.Mesh(new THREE.SphereGeometry(.065,12,10),W);pom.position.y=.46;g.add(pom);
+ return g}
 function buildXmas(){XM.built=true;
  const sn=document.createElement('canvas');sn.width=sn.height=256;const sx=sn.getContext('2d');sx.fillStyle='#eef4fc';sx.fillRect(0,0,256,256);
  for(let i=0;i<800;i++){sx.fillStyle=['#dce8f8','#ffffff','#d0e0f4'][i%3];const s=1+Math.random()*3;sx.fillRect(Math.random()*256,Math.random()*256,s,s*.7)}
@@ -982,6 +988,8 @@ function buildXmas(){XM.built=true;
  const star=new THREE.Mesh(sg,new THREE.MeshLambertMaterial({color:'#ffd23f',emissive:'#d9a400'}));star.position.y=3.12;bt.add(star);XM.star=star;
  const halo=new THREE.Mesh(new THREE.SphereGeometry(.38,16,12),new THREE.MeshBasicMaterial({color:'#ffe27a',transparent:true,opacity:.25,depthWrite:false}));halo.position.y=3.12;bt.add(halo);XM.halo=halo;
  S.add(bt);reg(bt);XM.rects.push([8,338,80,412]);
+ // 선생님 산타모자
+ [man,doc,nu1,nu2,rad].forEach(p=>{const hg=mkSantaHat();p.g.add(hg);reg(hg)});
  // 눈사람
  [[230,490,1.3,1],[310,530,.65,0],[-20,470,1,0],[480,455,.85,1]].forEach((a,i)=>{const m=mkSnowman(a[2],a[3]),p=P(a[0],a[1]);m.position.set(p.x,0,p.z);m.rotation.y=i%2?.5:-.4;S.add(m);reg(m);const h=20*a[2];XM.rects.push([a[0]-h,a[1]-h,a[0]+h,a[1]+h])});
  // 내리는 눈
