@@ -27,6 +27,7 @@ const server = http.createServer(async (req, res) => {
       return res.end((rows && rows.length ? rows.join('\n') : '기록 없음 (Upstash 미사용이면 Render Logs 탭에서 확인)'));
     } catch (e) { res.writeHead(500); return res.end('error'); }
   }
+  if ((req.url || '').startsWith('/api/game-score')) return gameApi(req, res);
   let p;
   try { p = decodeURIComponent((req.url || '/').split('?')[0]); }
   catch { res.writeHead(400); return res.end('bad request'); }  if (p === '/') p = '/index.html';
@@ -179,6 +180,38 @@ function broadcastLb() {
   broadcast({ t: 'lb', top, on });
 }
 setInterval(() => { if (wss.clients.size) broadcastLb(); }, 5000);
+
+
+// ---------- 게임 점수 (눈사람 게임 등) ----------
+const GAMES = { snowman: { min: -500, max: 5000, cool: 240 } };   // cool: 같은 사람이 다시 제출할 수 있는 최소 간격(초)
+const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
+function gameApi(req, res) {
+  if (req.method === 'GET') {
+    let q; try { q = new URL(req.url, 'http://x').searchParams; } catch { return jsonRes(res, 400, { error: 'url' }); }
+    const game = q.get('game'), cid = q.get('cid') || '';
+    if (!GAMES[game]) return jsonRes(res, 400, { error: 'game' });
+    const all = Object.entries(scores).filter(([, r]) => r.g && r.g[game] && r.g[game].best !== null)
+      .map(([c, r]) => [c, r.g[game].best, r.n, r.g[game].t]).sort((a, b) => b[1] - a[1] || a[3] - b[3]);
+    const i = all.findIndex(a => a[0] === cid);
+    return jsonRes(res, 200, { top: all.slice(0, 10).map(a => ({ name: a[2], score: a[1] })), best: i >= 0 ? all[i][1] : null, rank: i >= 0 ? i + 1 : null });
+  }
+  if (req.method !== 'POST') return jsonRes(res, 405, {});
+  let body = '';
+  req.on('data', d => { body += d; if (body.length > 1024) req.destroy(); });
+  req.on('end', () => {
+    let m; try { m = JSON.parse(body); } catch { return jsonRes(res, 400, { error: 'json' }); }
+    if (!m || typeof m !== 'object') return jsonRes(res, 400, { error: 'json' });
+    const G = GAMES[m.game], sc = Math.round(Number(m.score));
+    if (!G || typeof m.cid !== 'string' || !/^[A-Za-z0-9]{8,40}$/.test(m.cid) || !Object.hasOwn(scores, m.cid) || !Number.isFinite(sc) || sc < G.min || sc > G.max) return jsonRes(res, 400, { error: 'bad' });
+    const r = scores[m.cid], g = (r.g = r.g || {}), s = (g[m.game] = g[m.game] || { best: null, t: 0, last: 0, plays: 0 });
+    if (Date.now() - s.last < G.cool * 1000) return jsonRes(res, 429, { error: 'too fast' });
+    s.last = Date.now(); s.plays++;
+    if (s.best === null || sc > s.best) { s.best = sc; s.t = Date.now(); }
+    saveScores(); logEv('게임', { u: uidOf(m.cid), n: r.n, g: m.game, s: sc });
+    jsonRes(res, 200, { ok: 1, best: s.best });
+  });
+  req.on('error', () => {});
+}
 
 // ---------- 멀티플레이 ----------
 const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 2048 });
