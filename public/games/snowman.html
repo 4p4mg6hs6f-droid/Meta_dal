@@ -21,13 +21,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%}
 <script>
 // ===== 설정 (여기 숫자만 바꾸면 밸런스 조절) =====
 const FOODS=[
-['소고기','🥩',{단:3,지:1}],['돼지고기','🥓',{단:3,지:1}],['계란후라이','🍳',{단:4}],
+['소고기','🥩',{단:3,지:1}],['생선','🐟',{단:3,지:1}],['계란후라이','🍳',{단:4}],
 ['토마토','🍅',{비:3}],['상추','🥬',{비:3}],['당근','🥕',{비:3}],
 ['사탕','🍬',{당:10}],['초콜릿','🍫',{당:10,지:5}],['아이스크림','🍦',{당:10,지:5}],['쿠키','🍪',{당:10,탄:10}],
 ['감자','🥔',{탄:2}],['고구마','🍠',{탄:2}],['치킨','🍗',{단:1,지:10}],['피자','🍕',{탄:10,지:10}],['라면','🍜',{탄:10}]];
 const ROUNDS=5,ROUND_SEC=50;
-const SPAWN=[1,.8,.64,.52,.42];      // 끼별 음식 등장 간격(초)
-const TRAVEL=[4,3.3,2.8,2.4,2.0];     // 끼별 입에 닿기까지 걸리는 시간(초)
+const SPAWN=[1,.8,.62,.5,.4];      // 끼별 음식 등장 간격(초)
+const TRAVEL=[4,3.1,2.4,1.8,1.3];     // 끼별 입에 닿기까지 걸리는 시간(초)
 const WARN=30,FAIL=60;                // 페널티선 / 실패선 (당류, 탄수화물)
 const DANGER_FROM=.7;                 // 실패선의 이 비율부터 붉은 비네팅 시작
 const CHEW_SEC=2.7;                   // 한 끼 끝난 뒤 씹는 시간
@@ -68,7 +68,7 @@ let curBase='',board={list:[],best:null,rank:null,ok:0};
 const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function saveBest(sc){try{const b=localStorage.getItem('snowmanbest');if(b===null||sc>+b)localStorage.setItem('snowmanbest',sc)}catch(e){}}
 function loadBoard(cb){let cid='';try{cid=localStorage.getItem('dkcid')||''}catch(e){}
- fetch('/api/game-score?game=snowman&cid='+encodeURIComponent(cid),{cache:'no-store'}).then(r=>r.json()).then(d=>{
+ fetch('/api/game-score?game=snowman&cid='+encodeURIComponent(cid)).then(r=>r.json()).then(d=>{
   const arr=Array.isArray(d)?d:(d.top||d.list||d.ranking||d.scores||d.leaderboard||[]);
   board.list=arr.slice(0,10).map(x=>({name:x.name||x.nickname||'익명',score:+x.score}));
   board.best=d&&d.best!=null?+d.best:null;board.rank=d&&d.rank!=null?+d.rank:null;board.ok=1}).catch(()=>{}).then(()=>cb&&cb())}
@@ -98,7 +98,7 @@ const snow=Array.from({length:70},()=>({x:Math.random(),y:Math.random(),r:1+Math
 
 function show(title,body,btn,cb,mid){oh.textContent=title;op.innerHTML=body;ob.textContent=btn;ob.onclick=()=>{ov.classList.add('hide');cb()};ov.className=mid?'mid':'';}
 function showB(t,base,btn,cb,mid){curBase=base;show(t,base+boardHTML(),btn,cb,mid)}
-function goStart(){st='start';showB('🎄 눈사람 식사 게임','음식이 입으로 들어와요.<br>건강한 음식은 먹고, 나쁜 음식은 <b>터치해서 튕겨내세요!</b><br>5끼 동안 50초씩 버텨 보세요.<br><span style="font-size:13px;opacity:.8">당·탄수화물 '+WARN+'점 넘으면 다음 끼 페널티,<br>'+FAIL+'점 넘으면 실패!<br>마지막에 단백질·지방·탄수화물 보너스 점수가 있어요</span>','게임 시작',newGame);loadBoard(refresh)}
+function goStart(){st='start';showB('🎄 눈사람 식사 게임','음식이 입으로 들어와요.<br>건강한 음식은 먹고, 나쁜 음식은 <b>터치해서 튕겨내세요!</b><br>5끼 동안 50초씩 버텨 보세요.<br><span style="font-size:13px;opacity:.8">당·탄수화물 '+WARN+'점 넘으면 다음 끼 페널티,<br>'+FAIL+'점 넘으면 실패!</span>','게임 시작',newGame);loadBoard(refresh)}
 function newGame(){round=0;tot=zero();pen={sugar:false,carb:false};startRound()}
 function startRound(){meal=zero();foods=[];floats=[];t=0;spawnT=0;banner=2.2;openV=.12;st='play'}
 
@@ -116,7 +116,7 @@ function eat(f){const q=pos(f),parts=[];
  for(const k of KEYS)if(f.v[k]){meal[k]+=f.v[k];tot[k]+=f.v[k];parts.push((k==='당'?'-':'+')+k+f.v[k])}
  floats.push({txt:parts.join(' '),x:q.x,y:q.y-q.z*.4,age:0,c:f.v.당?CL.당:'#fff'});gulp=1;sfx('gulp');f.s='done'}
 
-const hitR=f=>f.n==='치킨'?.38:f.n==='계란후라이'?.45:.44; // 음식 크기 대비 판정 반지름(경계보다 약간 안쪽)
+const hitR=f=>f.n==='치킨'?.3:f.n==='계란후라이'?.4:.36; // 음식 크기 대비 판정 반지름(경계보다 약간 안쪽)
 function tap(px,py){if(st!=='play'){sfx('tap');return}
  const l=foods.filter(f=>f.s==='in').sort((a,b)=>b.p-a.p);
  for(const f of l){const q=pos(f);if(Math.hypot(px-q.x,py-q.y)<q.z*hitR(f)){f.hits--;f.shake=.2;if(f.hits<=0){bounce(f);sfx('bounce')}else sfx('hit');return}}
@@ -140,10 +140,9 @@ function finishRound(){
  pen={sugar:meal.당>WARN,carb:meal.탄>WARN};sfx('round');
  const w=[pen.sugar?'🍬 다음 끼에는 <b>당류 음식이 2배 빨라져요</b>':'',pen.carb?'🍞 다음 끼에는 <b>탄수화물 음식을 3번 터치</b>해야 해요':''].filter(Boolean);
  st='between';show((round+1)+'끼 끝!',KEYS.map(k=>`${NM[k]} ${meal[k]}`).join(' · ')+'<br>'+(w.length?w.join('<br>'):'👍 다음 끼도 이 느낌 그대로!'),(round+2)+'끼 시작',()=>{round++;startRound()},1)}
-function report(score){let cid='',nm='';try{cid=localStorage.getItem('dkcid')||'';nm=localStorage.getItem('czname')||''}catch(e){}
+function report(score){const cid=localStorage.getItem('dkcid');
  try{if(parent!==window)parent.postMessage({t:'game-score',game:'snowman',score},location.origin)}catch(e){}
- if(!cid)return Promise.resolve();
- return fetch('/api/game-score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cid,game:'snowman',score,name:nm})}).catch(()=>{})}
+ if(!cid)return Promise.resolve();return fetch('/api/game-score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cid,game:'snowman',score,name:localStorage.getItem('czname')||''})}).catch(()=>{})}
 bk.onclick=()=>{try{if(parent!==window){parent.postMessage({t:'game-close'},location.origin);return}}catch(e){}history.length>1?history.back():location.href='/'};
 
 // ===== 업데이트 =====
