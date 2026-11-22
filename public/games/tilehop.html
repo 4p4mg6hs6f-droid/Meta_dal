@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>타일 홉</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#0b1030;font-family:-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#fff;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#bk{position:fixed;left:10px;top:calc(env(safe-area-inset-top,0px) + 8px);border:0;background:rgba(255,255,255,.88);color:#222;font-size:13px;font-weight:700;padding:7px 11px;border-radius:14px;cursor:pointer;z-index:5}
+#hud{position:fixed;left:0;right:0;top:calc(env(safe-area-inset-top,0px) + 50px);text-align:center;pointer-events:none;text-shadow:0 2px 6px rgba(0,0,0,.7)}
+#rd{font-size:15px;font-weight:800}#sc{display:block;font-size:26px;font-weight:900;margin-top:2px}
+#bar{width:min(260px,70vw);height:7px;background:rgba(255,255,255,.25);border-radius:4px;margin:6px auto 0;overflow:hidden}#pg{display:block;height:100%;width:0;background:#69f0ae}
+#pf{position:fixed;left:0;right:0;top:34%;text-align:center;font-size:30px;font-weight:900;color:#ffe27a;text-shadow:0 2px 8px rgba(0,0,0,.8);pointer-events:none;opacity:0}
+#pf.go{animation:pf .7s ease-out}@keyframes pf{0%{opacity:1;transform:scale(.7)}30%{transform:scale(1.15)}100%{opacity:0;transform:translateY(-30px)}}
+#ov{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;padding:20px;background:rgba(8,12,40,.72);z-index:4}
+#ov.hide{display:none}
+#ov h1{margin:0;font-size:26px}#ov p{margin:0;font-size:15px;line-height:1.7;max-width:330px}
+#ov button{border:0;background:#ff8fb1;color:#fff;font-size:18px;font-weight:800;padding:13px 30px;border-radius:24px;cursor:pointer;margin-top:4px}
+</style></head><body>
+<canvas id="c"></canvas>
+<button id="bk">← 병원으로</button>
+<div id="hud"><b id="rd"></b><span id="sc">0</span><div id="bar"><i id="pg"></i></div></div>
+<div id="pf"></div>
+<div id="ov"><h1 id="oh"></h1><p id="op"></p><button id="ob"></button></div>
+<script src="/three.min.js"></script>
+<script>
+// ===== 설정 =====
+const SONGS=[ // 한 박자(= 타일 하나)에 음 하나, '-' 는 앞 음 이어서
+['🎵 반짝반짝 작은별',"C4 C4 G4 G4 A4 A4 G4 - F4 F4 E4 E4 D4 D4 C4 - G4 G4 F4 F4 E4 E4 D4 - G4 G4 F4 F4 E4 E4 D4 - C4 C4 G4 G4 A4 A4 G4 - F4 F4 E4 E4 D4 D4 C4 -"],
+['🎵 환희의 송가',"E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 - D4 - E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 - C4 -"],
+['🎵 징글벨',"E4 E4 E4 - E4 E4 E4 - E4 G4 C4 D4 E4 - - - F4 F4 F4 F4 F4 E4 E4 E4 E4 D4 D4 E4 D4 - G4 -"],
+['🎵 We Wish You a Merry Christmas',"G4 C5 C5 D5 C5 B4 A4 - A4 D5 D5 E5 D5 C5 B4 - G4 E5 E5 F5 E5 D5 C5 - A4 G4 G4 A4 D5 B4 C5 -"],
+['🎵 성자들의 행진',"C4 E4 F4 G4 - - - - C4 E4 F4 G4 - - - - C4 E4 F4 G4 - E4 C4 E4 D4 - E4 D4 - - - -"]];
+const BPM=[92,104,116,130,146];      // 라운드별 빠르기
+const S=2.2;                          // 타일 간격
+const HOP=.95;                        // 점프 높이
+const FN={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
+const freq=n=>440*Math.pow(2,(FN[n[0]]+(+n[1]+1)*12-69)/12);
+const ROUNDS=SONGS.length;
+
+// ===== 사운드 =====
+let AC=null,master=null;
+function audio(){if(!AC){try{AC=new(window.AudioContext||window.webkitAudioContext)();master=AC.createGain();master.gain.value=.7;master.connect(AC.destination)}catch(e){}}
+ if(AC&&AC.state!=='running')AC.resume();return AC}
+function tone(f,d,ty,v,dl,f2){if(!AC)return;const t=AC.currentTime+(dl||0),o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
+ g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.001,t+d);o.connect(g);g.connect(master);o.start(t);o.stop(t+d+.05)}
+function hat(v){if(!AC)return;const n=AC.sampleRate*.04|0,b=AC.createBuffer(1,n,AC.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n);
+ const s=AC.createBufferSource();s.buffer=b;const f=AC.createBiquadFilter();f.type='highpass';f.frequency.value=6000;const g=AC.createGain();g.gain.value=v;s.connect(f);f.connect(g);g.connect(master);s.start()}
+const kick=()=>tone(140,.14,'sine',.5,0,45);
+const sfx={fall(){tone(600,.7,'sawtooth',.2,0,70)},ok(){[523,659,784,1046].forEach((f,i)=>tone(f,.2,'triangle',.22,i*.08))},win(){[523,659,784,1046,1319].forEach((f,i)=>tone(f,.25,'triangle',.24,i*.1))},tick(){tone(880,.08,'square',.12)},perf(){tone(1568,.12,'sine',.12)}};
+
+// ===== 3D 장면 =====
+const cv=document.getElementById('c'),Rn=new THREE.WebGLRenderer({canvas:cv,antialias:true});Rn.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();scene.background=new THREE.Color('#0b1030');scene.fog=new THREE.Fog(0x0b1030,14,34);
+const cam=new THREE.PerspectiveCamera(60,1,.1,60);
+scene.add(new THREE.AmbientLight(0xffffff,.8));const dl=new THREE.DirectionalLight(0xffffff,.7);dl.position.set(-3,10,6);scene.add(dl);
+function size(){Rn.setSize(innerWidth,innerHeight,false);cam.aspect=innerWidth/innerHeight;cam.fov=cam.aspect<1?72:58;cam.updateProjectionMatrix()}addEventListener('resize',size);size();
+const L3=c=>new THREE.MeshLambertMaterial({color:c});
+
+// 아바타 (병원 기본 여자 아이, 뒷모습)
+function mkAvatar(){
+ const g=new THREE.Group(),P=Math.PI;
+ const A=(geo,m,x,y,z,p)=>{const k=new THREE.Mesh(geo,typeof m==='string'?L3(m):m);k.position.set(x,y,z);(p||g).add(k);return k};
+ const SP=(r,sx=1,sy=1,sz=1)=>{const q=new THREE.SphereGeometry(r,18,14);q.scale(sx,sy,sz);return q},CY=(a,b,h,n=14)=>new THREE.CylinderGeometry(a,b,h,n),BX=(w,h,d)=>new THREE.BoxGeometry(w,h,d);
+ const skin='#fbd3bd',hy=1.02,W='#f4f4f8';
+ A(SP(.36,1,.95,1),skin,0,hy,0);[-1,1].forEach(s=>A(SP(.075,.5,1,1),skin,s*.36,hy-.02,0));
+ const hm=new THREE.MeshLambertMaterial({color:'#2a2420',side:THREE.DoubleSide});
+ const h1=new THREE.Mesh(new THREE.SphereGeometry(.403,36,20,0,P*2,0,1.2),hm);h1.position.set(0,hy+.03,-.05);g.add(h1);
+ const h2=new THREE.Mesh(new THREE.SphereGeometry(.397,36,20,P/2+.85,P*2-1.7,0,2.6),hm);h2.position.set(0,hy+.03,-.05);g.add(h2);
+ A(CY(.19,.235,.42,18),W,0,.64,0);A(CY(.238,.238,.05,18),'#ecedf4',0,.43,0);
+ A(CY(.22,.31,.2),new THREE.MeshLambertMaterial({color:'#6f95c4',flatShading:true}),0,.34,0);
+ const arm=s=>{const a=new THREE.Group();a.position.set(s*.25,.76,0);A(CY(.075,.07,.3,10),W,0,-.15,0,a);A(CY(.08,.08,.05,10),'#ecedf4',0,-.28,0,a);A(SP(.062),skin,0,-.34,0,a);g.add(a);return a};
+ const leg=s=>{const a=new THREE.Group();a.position.set(s*.1,.4,0);A(CY(.07,.065,.36,10),skin,0,-.18,0,a);A(CY(.08,.078,.13,10),W,0,-.3,0,a);A(BX(.16,.07,.24),'#565b63',0,-.365,.04,a);A(BX(.17,.03,.25),W,0,-.385,.04,a);g.add(a);return a};
+ const aL=arm(-1),aR=arm(1),lL=leg(-1),lR=leg(1);
+ g.scale.setScalar(1.3);g.rotation.y=P;           // 앞(+z)이 화면 안쪽(-z)을 보게 → 카메라에는 뒷모습
+ const root=new THREE.Group();root.add(g);scene.add(root);return{root,aL,aR,lL,lR}}
+const av=mkAvatar();
+
+// 눈
+const NS=160,snowGeo=new THREE.BufferGeometry(),sp=new Float32Array(NS*3);
+for(let i=0;i<NS;i++){sp[i*3]=(Math.random()-.5)*18;sp[i*3+1]=Math.random()*10;sp[i*3+2]=-Math.random()*20+5}
+snowGeo.setAttribute('position',new THREE.BufferAttribute(sp,3));
+const snow=new THREE.Points(snowGeo,new THREE.PointsMaterial({color:'#fff',size:.12,transparent:true,opacity:.85,depthWrite:false}));snow.frustumCulled=false;scene.add(snow);
+
+// ===== 상태 =====
+const BOXG=new THREE.BoxGeometry(1,.3,1.5);
+let st='ready',R=0,tiles=[],song=[],L=0,bd=1,t0=0,nextB=0,beat=-3;
+let score=0,scoreAtRound=0,ax=0,tx=0,fallY=0,fallVy=0,fallT=0,keys={l:0,r:0},ptr=null,camZ=0,camX=0;
+const $=id=>document.getElementById(id),ov=$('ov'),oh=$('oh'),op=$('op'),ob=$('ob');
+
+function buildRound(){
+ tiles.forEach(t=>{scene.remove(t.m);t.m.material.dispose()});tiles=[];
+ song=SONGS[R][1].split(' ');L=song.length;bd=60/BPM[R];
+ let x=0;const hw=(1.8-.1*R)/2,mv=1.1+.3*R;
+ for(let i=0;i<L;i++){
+  if(i>=4){let dx=(Math.random()*2-1)*mv;if(Math.abs(dx)<.4)dx=(Math.random()<.5?-1:1)*.5;x+=dx;if(x>2.3||x<-2.3)x-=2*dx;x=Math.max(-2.4,Math.min(2.4,x))}
+  const m=new THREE.Mesh(BOXG,new THREE.MeshLambertMaterial({color:new THREE.Color().setHSL((i*.06)%1,.7,.62)}));
+  m.scale.x=hw*2;m.position.set(x,-.15,-i*S);m.visible=false;scene.add(m);tiles.push({m,x,hw,pulse:0})}}
+function startRound(){
+ audio();buildRound();ax=tx=0;scoreAtRound=score;fallY=0;fallVy=0;
+ t0=AC.currentTime+bd*2+.3;nextB=-2;st='play';ov.className='hide';hud()}
+function hud(){$('rd').textContent=(R+1)+'라운드 · '+SONGS[R][0]+' · ♩'+BPM[R];$('sc').textContent=score}
+function pf(t){const e=$('pf');e.textContent=t;e.classList.remove('go');void e.offsetWidth;e.classList.add('go')}
+
+// ===== 박자마다 착지 판정 =====
+function land(b){
+ if(b<0){sfx.tick();return}
+ const t=tiles[b];if(!t)return;
+ const d=Math.abs(ax-t.x);
+ if(d>t.hw+.12){fail();return}
+ const perfect=d<.3;score+=perfect?15:10;t.pulse=1;
+ const tok=song[b];
+ if(tok!=='-'){let n=1;while(song[b+n]==='-')n++;const dur=Math.min(1.3,n*bd*.95),f=freq(tok);tone(f,dur,'triangle',.34);tone(f,dur*.6,'square',.05)}
+ kick();if(b%2)hat(.25);if(b%4===0)tone(130.8,bd*3,'sine',.22);
+ if(perfect)pf('Perfect!');
+ hud();$('pg').style.width=((b+1)/L*100)+'%';
+ if(b===L-1)roundDone()}
+function fail(){st='fall';fallT=0;fallVy=2;sfx.fall()}
+function roundDone(){st='between';sfx[R===ROUNDS-1?'win':'ok']();
+ setTimeout(()=>{
+  if(R===ROUNDS-1){saveBest(score);report(score);show('🎉 5라운드 완료!','최종 점수 <b style="font-size:24px">'+score+'점</b>'+bestHTML(),'한 번 더',()=>{R=0;score=0;startRound()})}
+  else show((R+1)+'라운드 클리어!','점수 <b>'+score+'점</b><br>다음 노래는 더 빨라요!<br>'+SONGS[R+1][0],(R+2)+'라운드 시작',()=>{R++;startRound()})},900)}
+function show(h,p,b,cb){oh.textContent=h;op.innerHTML=p;ob.textContent=b;ob.onclick=()=>{audio();cb()};ov.className=''}
+function bestHTML(){let b=null;try{b=localStorage.getItem('tilehopbest')}catch(e){}return b===null?'':'<br><span style="opacity:.8">내 최고 점수 '+b+'점</span>'}
+function saveBest(s){try{const b=localStorage.getItem('tilehopbest');if(b===null||s>+b)localStorage.setItem('tilehopbest',s)}catch(e){}}
+function report(sc){let cid='',nm='';try{cid=localStorage.getItem('dkcid')||'';nm=localStorage.getItem('czname')||''}catch(e){}
+ try{if(parent!==window)parent.postMessage({t:'game-score',game:'tilehop',score:sc},location.origin)}catch(e){}
+ if(cid)fetch('/api/game-score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cid,game:'tilehop',score:sc,name:nm})}).catch(()=>{})}
+$('bk').onclick=()=>{try{if(parent!==window){parent.postMessage({t:'game-close'},location.origin);return}}catch(e){}history.length>1?history.back():location.href='/'};
+
+// ===== 입력: 화면을 드래그하거나 ←→ 키 =====
+cv.addEventListener('pointerdown',e=>{audio();ptr={x:e.clientX,a:tx}});
+cv.addEventListener('pointermove',e=>{if(ptr)tx=Math.max(-3,Math.min(3,ptr.a+(e.clientX-ptr.x)/innerWidth*7))});
+['pointerup','pointercancel'].forEach(ev=>addEventListener(ev,()=>ptr=null));
+addEventListener('keydown',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.l=1;if(e.key==='ArrowRight'||e.key==='d')keys.r=1});
+addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a')keys.l=0;if(e.key==='ArrowRight'||e.key==='d')keys.r=0});
+
+// ===== 루프 =====
+let last=performance.now();
+function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000,.05);last=now;
+ const tm=now/1000;
+ if(keys.l||keys.r)tx=Math.max(-3,Math.min(3,tx+(keys.r-keys.l)*6*dt));
+ ax+=(tx-ax)*Math.min(1,dt*14);
+ let z=0,y=0,f=0,pose=0;
+ if(st==='play'){
+  beat=(AC.currentTime-t0)/bd;
+  while(nextB<=Math.floor(beat)&&st==='play'){land(nextB);nextB++}
+ }
+ if(st==='play'||st==='between'){
+  const b=st==='between'?L-1:beat;f=st==='between'?0:b-Math.floor(b);
+  z=b<0?0:-b*S;y=st==='between'?0:4*HOP*f*(1-f);pose=Math.sin(Math.PI*f)}
+ else if(st==='fall'){
+  fallT+=dt;fallVy-=18*dt;fallY+=fallVy*dt;z=-Math.max(0,Math.floor(beat))*S-Math.min(fallT,.4)*S/bd*.3;y=fallY;pose=1;
+  if(fallT>1.4&&ov.className==='hide'){score=scoreAtRound;hud();show('앗! 떨어졌어요 😵',(R+1)+'라운드에서 박자를 놓쳤어요.<br>화면을 좌우로 끌어서 타일 위로!','다시 도전',startRound)}}
+ else if(st==='ready'){z=0;y=Math.abs(Math.sin(tm*4))*.3;pose=y*2}
+ av.root.position.set(ax,y,z);
+ av.root.rotation.x=st==='fall'?-fallT*2.2:0;av.root.rotation.z=st==='fall'?fallT*.8:(tx-ax)*.15;
+ // 팔을 번쩍, 다리는 접기
+ const arm=.35+2.1*pose;av.aL.rotation.z=-arm;av.aR.rotation.z=arm;
+ av.lL.rotation.x=-pose*.7;av.lR.rotation.x=pose*.5;
+ // 타일 (다가올 타일이 아래에서 솟아오름)
+ const cb=st==='fall'?Math.max(0,Math.floor(beat)):Math.max(beat,0);
+ tiles.forEach((t,i)=>{const vis=i>=cb-2&&i<=cb+13;t.m.visible=vis;if(!vis)return;
+  const k=Math.max(0,Math.min(1,(cb+13-i)/3));t.m.position.y=-.15-(1-k)*(1-k)*3;
+  t.pulse=Math.max(0,t.pulse-dt*4);t.m.scale.y=1+t.pulse*.6;t.m.position.y-=t.pulse*.15;
+  if(i===Math.floor(cb)+1&&st==='play'){t.m.material.emissive.setRGB(.15,.15,.15)}else t.m.material.emissive.setRGB(0,0,0)});
+ // 카메라: 뒤에서 따라가기
+ camZ+=(z-camZ)*Math.min(1,dt*10);camX+=(ax*.6-camX)*Math.min(1,dt*6);
+ cam.position.set(camX,3.4,camZ+6.3);cam.lookAt(ax*.4,.8,camZ-5);
+ // 눈
+ const p=snowGeo.attributes.position.array;for(let i=0;i<NS;i++){p[i*3+1]-=(1+(i%5)*.3)*dt;if(p[i*3+1]<0)p[i*3+1]=10}
+ snowGeo.attributes.position.needsUpdate=true;snow.position.set(camX,0,camZ);
+ Rn.render(scene,cam)}
+
+function goStart(){st='ready';buildRound();show('🎶 타일 홉','화면을 <b>좌우로 끌어서</b> 아바타를 움직여요.<br>노래 박자에 맞춰 폴짝폴짝!<br>타일 위에 착지하면 계속, 놓치면 떨어져요.<br>5라운드, 갈수록 노래가 빨라져요.<br><span style="font-size:13px;opacity:.8">PC는 ←  → 키</span>'+bestHTML(),'게임 시작',()=>{R=0;score=0;startRound()})}
+requestAnimationFrame(loop);goStart();
+</script></body></html>
