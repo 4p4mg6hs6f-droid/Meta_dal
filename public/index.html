@@ -950,8 +950,8 @@ async function snowTalk(o,t){if(!snowOn||gameOpen||!gameOn('snowman'))return;
  panel('⛄ 크리스마스 파티',['<b>눈사람 파티에 갈까요?</b>','<button class="chip on" onclick="snowYes()">좋아요</button><button class="chip" onclick="snowNo()">싫어요</button>'])}
 async function injTalk(t){
  if(!gameOn('injection')){say(nu2,'주사 놓기는 지금 쉬는 중이에요~ 😴',2200);return}
- const q=PX(nu2.g.position);if(!await go(q[0],q[1]+28))return;if(t!==token||gameOpen)return;
- face(Math.atan2(nu2.g.position.x-me.g.position.x,nu2.g.position.z-me.g.position.z));
+ if(!await go(94,38))return;if(t!==token||gameOpen)return;   // 주사 맞기와 같은 자리: 주사 테이블 앞
+ face(0);
  say(nu2,'주사 놓는 연습 해볼래요? 💉',2000);await sleep(1500);if(t!==token||gameOpen)return;
  panel('💉 주사 놓기 게임',['<b>주사 놓기 게임을 할까요?</b>','<button class="chip on" onclick="injYes()">좋아요</button><button class="chip" onclick="injNo()">싫어요</button>'])}
 function injYes(){pn.style.display='none';openGame('injection')}
