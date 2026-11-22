@@ -114,8 +114,11 @@ function saveStaff() { staffDirty = true; clearTimeout(staffTimer); staffTimer =
 // ---------- 설정 (뷰: 기본/크리스마스 …, 모든 접속자에게 공유) ----------
 const SET_FILE = path.join(__dirname, 'settings.json'), KV_SET = 'dalkids:settings';
 const VIEWS = ['none', 'xmas'];                    // 새 뷰를 만들면 여기와 index.html 의 VIEWS 에 추가
-const settings = { view: 'none' };
-function applySettings(s) { if (s && VIEWS.includes(s.view)) settings.view = s.view; }
+const settings = { view: 'none', games: {} };      // games: { 게임id: true/false } 켜기/끄기 (기본 켜짐)
+function applySettings(s) {
+  if (s && VIEWS.includes(s.view)) settings.view = s.view;
+  if (s && s.games && typeof s.games === 'object') for (const k in s.games) if (/^[a-z0-9]{1,20}$/.test(k) && typeof s.games[k] === 'boolean') settings.games[k] = s.games[k];
+}
 try { applySettings(JSON.parse(fs.readFileSync(SET_FILE, 'utf8'))); } catch {}
 let setTimer = null, setDirty = false;
 function writeSettings() {
@@ -183,7 +186,7 @@ setInterval(() => { if (wss.clients.size) broadcastLb(); }, 5000);
 
 
 // ---------- 게임 점수 (눈사람 게임 등) ----------
-const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 } };   // cool: 같은 사람이 다시 제출할 수 있는 최소 간격(초)
+const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 } };   // 새 게임은 여기에 한 줄 추가하면 켜기/끄기도 자동 지원   // cool: 같은 사람이 다시 제출할 수 있는 최소 간격(초)
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 function gameApi(req, res) {
   if (req.method === 'GET') {
@@ -244,7 +247,7 @@ wss.on('connection', (ws, req) => {
   ws.pid = id; ws.alive = true; ws.seen = false; ws.cnt = 0; ws.lastSay = 0;
   const me = { id, n: '친구' + id, x: 0.2, z: 4, ry: Math.PI, m: 'idle', sy: 0.07, c: { g: 'f', h: 'none', o: 'basic' }, hd: '', hg: -1 };
   players.set(id, me);
-  send(ws, { t: 'hello', id, players: [...players.values()].filter(p => p.id !== id && p.seen), staff, view: settings.view });
+  send(ws, { t: 'hello', id, players: [...players.values()].filter(p => p.id !== id && p.seen), staff, view: settings.view, games: settings.games });
 
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', raw => {
@@ -276,6 +279,10 @@ wss.on('connection', (ws, req) => {
       if (!VIEWS.includes(m.v) || !checkPin(ws.ip, m.pin)) return;
       settings.view = m.v; saveSettings(); logEv('뷰', { v: m.v });
       broadcast({ t: 'view', v: m.v });
+    } else if (m.t === 'games') {                      // 미니 게임 켜기/끄기 (PIN 필요, 모든 접속자에게 전달)
+      if (typeof m.g !== 'string' || !Object.hasOwn(GAMES, m.g) || typeof m.on !== 'boolean' || !checkPin(ws.ip, m.pin)) return;
+      settings.games[m.g] = m.on; saveSettings(); logEv('게임설정', { g: m.g, on: m.on });
+      broadcast({ t: 'games', g: m.g, on: m.on });
     } else if (m.t === 'rel') {
       for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a);
     } else if (m.t === 's' && typeof m.s === 'string') {
