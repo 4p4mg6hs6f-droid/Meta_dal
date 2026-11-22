@@ -31,6 +31,7 @@ const SONGS=[ // 한 박자(= 타일 하나)에 음 하나, '-' 는 앞 음 이�
 ['🎵 We Wish You a Merry Christmas',"G4 C5 C5 D5 C5 B4 A4 - A4 D5 D5 E5 D5 C5 B4 - G4 E5 E5 F5 E5 D5 C5 - A4 G4 G4 A4 D5 B4 C5 -"],
 ['🎵 성자들의 행진',"C4 E4 F4 G4 - - - - C4 E4 F4 G4 - - - - C4 E4 F4 G4 - E4 C4 E4 D4 - E4 D4 - - - -"]];
 const BPM=[92,104,116,130,146];      // 라운드별 빠르기
+const DUR=40;                         // 라운드당 목표 길이(초) - 빠른 라운드는 노래를 반복해서 길이를 맞춤
 const S=2.2;                          // 타일 간격
 const HOP=.95;                        // 점프 높이
 const FN={C:0,D:2,E:4,F:5,G:7,A:9,B:11};
@@ -89,7 +90,7 @@ const $=id=>document.getElementById(id),ov=$('ov'),oh=$('oh'),op=$('op'),ob=$('o
 
 function buildRound(){
  tiles.forEach(t=>{scene.remove(t.m);t.m.material.dispose()});tiles=[];
- song=SONGS[R][1].split(' ');L=song.length;bd=60/BPM[R];
+ const base=SONGS[R][1].split(' '),reps=Math.max(1,Math.round(DUR*BPM[R]/60/base.length));song=[];for(let k=0;k<reps;k++)song.push(...base);L=song.length;bd=60/BPM[R];
  let x=0;const hw=(1.8-.1*R)/2,mv=1.1+.3*R;
  for(let i=0;i<L;i++){
   if(i>=4){let dx=(Math.random()*2-1)*mv;if(Math.abs(dx)<.4)dx=(Math.random()<.5?-1:1)*.5;x+=dx;if(x>2.3||x<-2.3)x-=2*dx;x=Math.max(-2.4,Math.min(2.4,x))}
