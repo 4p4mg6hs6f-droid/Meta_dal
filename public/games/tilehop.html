@@ -31,6 +31,8 @@ const SONGS=[ // 한 박자(= 타일 하나)에 음 하나, '-' 는 앞 음 이�
 ['🎵 We Wish You a Merry Christmas',"G4 C5 C5 D5 C5 B4 A4 - A4 D5 D5 E5 D5 C5 B4 - G4 E5 E5 F5 E5 D5 C5 - A4 G4 G4 A4 D5 B4 C5 -"],
 ['🎵 성자들의 행진',"C4 E4 F4 G4 - - - - C4 E4 F4 G4 - - - - C4 E4 F4 G4 - E4 C4 E4 D4 - E4 D4 - - - -"]];
 const BPM=[92,104,116,130,146];      // 라운드별 빠르기
+const SPREAD=[1.1,1.7,2.3,2.6,2.9];   // 라운드별 타일이 좌우로 벌어지는 정도 (클수록 어려움)
+const GROW='🌱 키가 쑥쑥 크는 느낌이에요!';
 const DUR=40;                         // 라운드당 목표 길이(초) - 빠른 라운드는 노래를 반복해서 길이를 맞춤
 const S=2.2;                          // 타일 간격
 const HOP=.95;                        // 점프 높이
@@ -91,7 +93,7 @@ const $=id=>document.getElementById(id),ov=$('ov'),oh=$('oh'),op=$('op'),ob=$('o
 function buildRound(){
  tiles.forEach(t=>{scene.remove(t.m);t.m.material.dispose()});tiles=[];
  const base=SONGS[R][1].split(' '),reps=Math.max(1,Math.round(DUR*BPM[R]/60/base.length));song=[];for(let k=0;k<reps;k++)song.push(...base);L=song.length;bd=60/BPM[R];
- let x=0;const hw=(1.8-.1*R)/2,mv=1.1+.3*R;
+ let x=0;const hw=(1.8-.1*R)/2,mv=SPREAD[R];
  for(let i=0;i<L;i++){
   if(i>=4){let dx=(Math.random()*2-1)*mv;if(Math.abs(dx)<.4)dx=(Math.random()<.5?-1:1)*.5;x+=dx;if(x>2.3||x<-2.3)x-=2*dx;x=Math.max(-2.4,Math.min(2.4,x))}
   const m=new THREE.Mesh(BOXG,new THREE.MeshLambertMaterial({color:new THREE.Color().setHSL((i*.06)%1,.7,.62)}));
@@ -116,10 +118,10 @@ function land(b){
  hud();$('pg').style.width=((b+1)/L*100)+'%';
  if(b===L-1)roundDone()}
 function fail(){st='fall';fallT=0;fallVy=2;sfx.fall()}
-function roundDone(){st='between';sfx[R===ROUNDS-1?'win':'ok']();
+function roundDone(){st='between';pf(GROW);sfx[R===ROUNDS-1?'win':'ok']();
  setTimeout(()=>{
-  if(R===ROUNDS-1){saveBest(score);report(score);show('🎉 5라운드 완료!','최종 점수 <b style="font-size:24px">'+score+'점</b>'+bestHTML(),'한 번 더',()=>{R=0;score=0;startRound()})}
-  else show((R+1)+'라운드 클리어!','점수 <b>'+score+'점</b><br>다음 노래는 더 빨라요!<br>'+SONGS[R+1][0],(R+2)+'라운드 시작',()=>{R++;startRound()})},900)}
+  if(R===ROUNDS-1){saveBest(score);report(score);show('🎉 5라운드 완료!',GROW+'<br>최종 점수 <b style="font-size:24px">'+score+'점</b>'+bestHTML(),'한 번 더',()=>{R=0;score=0;startRound()})}
+  else show((R+1)+'라운드 클리어!',GROW+'<br>점수 <b>'+score+'점</b><br>다음 노래는 더 빨라요!<br>'+SONGS[R+1][0],(R+2)+'라운드 시작',()=>{R++;startRound()})},900)}
 function show(h,p,b,cb){oh.textContent=h;op.innerHTML=p;ob.textContent=b;ob.onclick=()=>{audio();cb()};ov.className=''}
 function bestHTML(){let b=null;try{b=localStorage.getItem('tilehopbest')}catch(e){}return b===null?'':'<br><span style="opacity:.8">내 최고 점수 '+b+'점</span>'}
 function saveBest(s){try{const b=localStorage.getItem('tilehopbest');if(b===null||s>+b)localStorage.setItem('tilehopbest',s)}catch(e){}}
