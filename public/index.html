@@ -735,8 +735,12 @@ TREE_PX.slice(3).forEach(([x,y])=>{const r=[x-18,y-18,x+18,y+18];OB.push(r);OBR.
 // ===== 풀밭 벤치 (양쪽 담장 옆): 왼쪽 벤치에 앉으면 산책(타일 홉) 게임 =====
 const BENCH_R=[];
 [[-245,300,0],[740,300,Math.PI]].forEach(([x,y,ry])=>{const g=new THREE.Group();
- const bx=(w,h,d,c,px,py,pz)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(px,py,pz);g.add(m)};
- bx(.8,.4,2.0,'#8a5a3b',0,.2,0);bx(.72,.12,1.9,'#b9805a',0,.46,0);bx(.14,.7,2.0,'#8a5a3b',-.33,.75,0);
+ const bx=(w,h,d,c,px,py,pz,p)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c));m.position.set(px,py,pz);(p||g).add(m)};
+ const WD='#b9803f',DK='#6b4423',MT='#3b3b40';                                   // 야외용 나무 벤치: 판자 좌석 + 기울어진 등받이 + 팔걸이 + 철제 다리
+ [-.27,-.09,.09,.27].forEach(x=>bx(.15,.06,2.0,WD,x,.46,0));
+ const bg=new THREE.Group();bg.position.set(-.34,.5,0);bg.rotation.z=.15;g.add(bg);
+ [.2,.36,.52].forEach(y=>bx(.05,.12,2.0,WD,0,y,0,bg));
+ [-.95,.95].forEach(z=>{bx(.06,.62,.08,DK,0,.25,z,bg);bx(.08,.46,.08,MT,.3,.23,z);bx(.08,.46,.08,MT,-.3,.23,z);bx(.7,.06,.08,MT,0,.42,z);bx(.55,.05,.1,DK,.02,.72,z);bx(.06,.25,.08,MT,.27,.6,z)});
  const p=P(x,y);g.position.set(p.x,0,p.z);g.rotation.y=ry;S.add(g);
  const r=[x-18,y-42,x+18,y+42];OB.push(r);OBR.push(r);rects.push(r);BENCH_R.push([x-28,y-52,x+28,y+52]);
  mk([g],()=>run(t=>benchSit(x,y,ry,t)))});
