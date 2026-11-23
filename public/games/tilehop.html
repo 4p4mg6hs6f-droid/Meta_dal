@@ -36,7 +36,8 @@ const SONGS = [
 const BPM = [92, 100, 108, 120, 132];
 const BEAT_OFFSET = [0, 0, 0, 0, 1];   // 노래가 첫 마디 앞의 못갖춘마디(당김음)로 시작할 때 그 박자 수
 const BEAT_STEP = [4, 4, 4, 4, 3];     // 한 마디의 박자 수 (4/4, 3/4) → 킥·베이스가 마디 첫 박에 들어감
-const SPREAD=[1.1,1.7,2.3,2.6,2.9];   // 라운드별 타일이 좌우로 벌어지는 정도 (클수록 어려움)
+const RANGE=[1.4,1.8,2.1,2.3,2.4];   // 라운드별 타일이 좌우로 퍼지는 폭 (±값). 곡에서 가장 낮은 음 ~ 가장 높은 음이 이 폭에 맞춰져요 (클수록 어려움)
+const pm=n=>FN[n[0]]+(+n[1]+1)*12;   // 음 높이(반음 단위 번호)
 const GROW='🌱 키가 쑥쑥 크는 느낌이에요!';
 const S=2.2;                          // 타일 간격
 const HOP=.95;                        // 점프 높이
@@ -98,13 +99,14 @@ const $=id=>document.getElementById(id),ov=$('ov'),oh=$('oh'),op=$('op'),ob=$('o
 function buildRound(){
  tiles.forEach(t=>{scene.remove(t.m);t.m.material.dispose()});tiles=[];
  const PS=parse(SONGS[R][1]);L=Math.ceil(PS.total-1e-6);evT=Array.from({length:L},()=>[]);PS.ev.forEach(e=>{const k=Math.floor(e.start+1e-6);if(k<L)evT[k].push(e)});bd=60/BPM[R];
- let x=0;const hw=(1.8-.1*R)/2,mv=SPREAD[R];
+ const ms=PS.ev.map(e=>pm(e.n)),lo=Math.min(...ms),hi=Math.max(...ms),mid=(lo+hi)/2,H=RANGE[R];let cur=ms[0],x=0;const hw=(1.8-.1*R)/2;
  for(let i=0;i<L;i++){
-  if(i>=4){let dx=(Math.random()*2-1)*mv;if(Math.abs(dx)<.4)dx=(Math.random()<.5?-1:1)*.5;x+=dx;if(x>2.3||x<-2.3)x-=2*dx;x=Math.max(-2.4,Math.min(2.4,x))}
+  if(evT[i].length)cur=pm(evT[i][0].n);   // 이 박자에 새 음이 시작되면 그 음 높이, 아니면(이어지는 음·쉼표) 앞 타일 위치 유지
+  x=hi>lo?(cur-mid)/(hi-lo)*2*H:0;   // 높은 음 → 오른쪽, 낮은 음 → 왼쪽
   const m=new THREE.Mesh(BOXG,new THREE.MeshLambertMaterial({color:new THREE.Color().setHSL((i*.06)%1,.7,.62)}));
   m.scale.x=hw*2;m.position.set(x,-.15,-i*S);m.visible=false;scene.add(m);tiles.push({m,x,hw,pulse:0})}}
 function startRound(){
- audio();buildRound();ax=tx=0;scoreAtRound=score;fallY=0;fallVy=0;
+ audio();buildRound();ax=tx=tiles[0].x;scoreAtRound=score;fallY=0;fallVy=0;
  t0=AC.currentTime+bd*2+.3;nextB=-2;st='play';ov.className='hide';hud()}
 function hud(){$('rd').textContent=(R+1)+'라운드 · '+SONGS[R][0]+' · ♩'+BPM[R];$('sc').textContent=score}
 function pf(t){const e=$('pf');e.textContent=t;e.classList.remove('go');void e.offsetWidth;e.classList.add('go')}
