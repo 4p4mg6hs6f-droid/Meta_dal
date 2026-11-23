@@ -126,14 +126,27 @@ function land(b){
 function fail(){st='fall';fallT=0;fallVy=2;sfx.fall()}
 function roundDone(){st='between';pf(GROW);sfx[R===ROUNDS-1?'win':'ok']();
  setTimeout(()=>{
-  if(R===ROUNDS-1){saveBest(score);report(score);show('🎉 5라운드 완료!',GROW+'<br>최종 점수 <b style="font-size:24px">'+score+'점</b>'+bestHTML(),'한 번 더',()=>{R=0;score=0;startRound()})}
+  if(R===ROUNDS-1){saveBest(score);showB('🎉 5라운드 완료!',GROW+'<br>최종 점수 <b style="font-size:24px">'+score+'점</b>','한 번 더',()=>{R=0;score=0;startRound()});report(score).then(()=>loadBoard(refresh))}
   else show((R+1)+'라운드 클리어!',GROW+'<br>점수 <b>'+score+'점</b><br>다음 노래는 더 빨라요!<br>'+SONGS[R+1][0],(R+2)+'라운드 시작',()=>{R++;startRound()})},900)}
-function show(h,p,b,cb){oh.textContent=h;op.innerHTML=p;ob.textContent=b;ob.onclick=()=>{audio();cb()};ov.className=''}
-function bestHTML(){let b=null;try{b=localStorage.getItem('tilehopbest')}catch(e){}return b===null?'':'<br><span style="opacity:.8">내 최고 점수 '+b+'점</span>'}
+function show(h,p,b,cb){boardMode=false;oh.textContent=h;op.innerHTML=p;ob.textContent=b;ob.onclick=()=>{audio();cb()};ov.className=''}
+let curBase='',boardMode=false,board={list:[],best:null,rank:null,ok:0};
+const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function loadBoard(cb){let cid='';try{cid=localStorage.getItem('dkcid')||''}catch(e){}
+ fetch('/api/game-score?game=tilehop&cid='+encodeURIComponent(cid)).then(r=>r.json()).then(d=>{
+  board.list=(d.top||[]).slice(0,10).map(x=>({name:x.name||'익명',score:+x.score}));
+  board.best=d&&d.best!=null?+d.best:null;board.rank=d&&d.rank!=null?+d.rank:null;board.ok=1}).catch(()=>{}).then(()=>cb&&cb())}
+function boardHTML(){let lb=null;try{lb=localStorage.getItem('tilehopbest')}catch(e){}
+ let best=lb===null?null:+lb;if(board.best!=null&&!isNaN(board.best)&&(best===null||board.best>best))best=board.best;
+ const mine=best===null?'아직 내 기록이 없어요':'내 최고 점수 <b>'+best+'점</b>'+(board.rank?' · <b>'+board.rank+'등</b>':'');
+ const rows=board.list.length?'<div style="display:grid;grid-template-rows:repeat(5,auto);grid-auto-flow:column;gap:1px 14px;text-align:left;font-size:12.5px;margin-top:6px">'+board.list.map((x,i)=>'<div style="display:flex;justify-content:space-between;gap:8px"><span>'+(i<3?['🥇','🥈','🥉'][i]:(i+1)+'등')+' '+esc(x.name)+'</span><b>'+x.score+'</b></div>').join('')+'</div>'
+  :'<div style="font-size:12px;opacity:.75;margin-top:4px">'+(board.ok?'아직 랭킹이 없어요':'랭킹을 불러오지 못했어요')+'</div>';
+ return '<div style="margin-top:8px;padding:8px 10px;background:rgba(255,255,255,.12);border-radius:12px"><div style="font-size:13.5px">🏆 '+mine+'</div>'+rows+'</div>'}
+const refresh=()=>{if(boardMode)op.innerHTML=curBase+boardHTML()};
+function showB(h,base,b,cb){curBase=base;show(h,base+boardHTML(),b,cb);boardMode=true}
 function saveBest(s){try{const b=localStorage.getItem('tilehopbest');if(b===null||s>+b)localStorage.setItem('tilehopbest',s)}catch(e){}}
 function report(sc){let cid='',nm='';try{cid=localStorage.getItem('dkcid')||'';nm=localStorage.getItem('czname')||''}catch(e){}
  try{if(parent!==window)parent.postMessage({t:'game-score',game:'tilehop',score:sc},location.origin)}catch(e){}
- if(cid)fetch('/api/game-score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cid,game:'tilehop',score:sc,name:nm})}).catch(()=>{})}
+ if(!cid)return Promise.resolve();return fetch('/api/game-score',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({cid,game:'tilehop',score:sc,name:nm})}).catch(()=>{})}
 $('bk').onclick=()=>{try{if(parent!==window){parent.postMessage({t:'game-close'},location.origin);return}}catch(e){}history.length>1?history.back():location.href='/'};
 
 // ===== 입력: 화면을 드래그하거나 ←→ 키 =====
@@ -180,6 +193,6 @@ function loop(now){requestAnimationFrame(loop);const dt=Math.min((now-last)/1000
  snowGeo.attributes.position.needsUpdate=true;snow.position.set(camX,0,camZ);
  Rn.render(scene,cam)}
 
-function goStart(){st='ready';buildRound();show('🎶 타일 홉','화면을 <b>좌우로 끌어서</b> 아바타를 움직여요.<br>노래 박자에 맞춰 폴짝폴짝!<br>타일 위에 착지하면 계속, 놓치면 떨어져요.<br>5라운드, 갈수록 노래가 빨라져요.<br><span style="font-size:13px;opacity:.8">PC는 ←  → 키</span>'+bestHTML(),'게임 시작',()=>{R=0;score=0;startRound()})}
+function goStart(){st='ready';buildRound();showB('🎶 타일 홉','화면을 <b>좌우로 끌어서</b> 아바타를 움직여요.<br>노래 박자에 맞춰 폴짝폴짝!<br>타일 위에 착지하면 계속, 놓치면 떨어져요.<br>5라운드, 갈수록 노래가 빨라져요.<br><span style="font-size:13px;opacity:.8">PC는 ←  → 키</span>','게임 시작',()=>{R=0;score=0;startRound()});loadBoard(refresh)}
 requestAnimationFrame(loop);goStart();
 </script></body></html>
