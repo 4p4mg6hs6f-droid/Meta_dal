@@ -24,23 +24,19 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
 <script src="/three.min.js"></script>
 <script>
 // ===== 설정 =====
-// 노래 = 절(verse) + 후렴(chorus) 구조. 음 하나 = 음이름+옥타브, 길이는 _박자수 (생략하면 1박, _.5 는 반박, _1.5, _2 …), R 은 쉼표, '-' 는 앞 음을 1박 더 늘이기
+// 노래 표기: 음 하나 = 음이름+옥타브, 길이는 _박자수 (생략하면 1박, _0.5 는 반박, _1.5, _2 …), R 은 1박 쉼표
 // 타일은 한 박자(4분음표)에 하나씩, 반박자 음은 박자 사이에 소리가 나요
-const up=t=>t.split(' ').map(n=>n==='-'||n[0]==='R'?n:n[0]+(+n[1]+1)+n.slice(2)).join(' ');
-const TW_A="C4 C4 G4 G4 A4 A4 G4 - F4 F4 E4 E4 D4 D4 C4 -",TW_B="G4 G4 F4 F4 E4 E4 D4 - G4 G4 F4 F4 E4 E4 D4 -";
-const FJ_A="C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4 - E4 F4 G4 -",FJ_B="G4_.5 A4_.5 G4_.5 F4_.5 E4 C4 G4_.5 A4_.5 G4_.5 F4_.5 E4 C4",FJ_C="C4 G3 C4 - C4 G3 C4 -";
-const OD_1="E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4 - D4 -",OD_2="E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4 - C4 -",OD_B="D4 D4 E4 C4 D4 E4 F4 E4 C4 D4 E4 F4 E4 D4 C4 D4";
-const JB_V="G4 E4 D4 C4 G3_3 G3_.5 G3_.5 G3 G3 E4 D4 C4_3 R_1 A3 F4 E4 D4 B3_3 G4_.5 G4_.5 G4 F4 D4 E4 C4_4";
-const JB_C1="E4 E4 E4_2 E4 E4 E4_2 E4 G4 C4_1.5 D4_.5 E4_4",JB_C2="F4 F4 F4_1.5 F4_.5 F4 E4 E4 E4_.5 E4_.5 E4 D4 D4 E4 D4_2 G4_2";
-const MC_P="G4",MC_A="C5 C5_.5 D5_.5 C5_.5 B4_.5 A4 A4 A4 D5 D5_.5 E5_.5 D5_.5 C5_.5 B4 G4 G4 E5 E5_.5 F5_.5 E5_.5 D5_.5 C5 A4 G4_.5 G4_.5 A4 D5 B4 C5_3",MC_B="C5 C5 C5 B4_2 B4 C5 B4 A4 G4_3",MC_E="A4 D5 B4 C5_3";
-const SONGS=[
-['🎵 반짝반짝 작은별',[TW_A,TW_B,TW_A,up(TW_A)].join(' ')],                      // 절 → 절 → 절 → 한 옥타브 높은 후렴
-['🎵 프레르 자크',[FJ_A,FJ_B,FJ_C,up(FJ_A),up(FJ_B),FJ_C].join(' ')],               // 주제 → 8분음표 변주 → 종지 → 1옥타브 업 반복
-['🎵 환희의 송가',[OD_1,OD_2,OD_B,OD_2,'C4 - - -'].join(' ')],                      // 주제 → 중간부 → 주제 재현
-['🎵 징글벨',[JB_V,JB_C1,JB_C2,JB_C1,'C4_4'].join(' ')],                         // 절 → 후렴 → 후렴(앞부분 한 번 더) → 마무리
-['🎵 We Wish You a Merry Christmas',[MC_P,MC_A,MC_B,MC_P,MC_A,MC_B,MC_E].join(' ')]];
-const BPM=[92,102,114,128,146];      // 라운드별 빠르기
-const SPREAD=[1.1,1.6,2.1,2.6,2.9];   // 라운드별 타일이 좌우로 벌어지는 정도 (클수록 어려움)
+const SONGS = [
+  ['🎵 반짝반짝 작은별', 'C4 C4 G4 G4 A4 A4 G4_2 F4 F4 E4 E4 D4 D4 C4_2 G4 G4 F4 F4 E4 E4 D4_2 G4 G4 F4 F4 E4 E4 D4_2 C4 C4 G4 G4 A4 A4 G4_2 F4 F4 E4 E4 D4 D4 C4_2 C5 C5 G5 G5 A5 A5 G5_2 F5 F5 E5 E5 D5 D5 C5_2 G4 G4 F4 F4 E4 E4 D4_2 G4 G4 F4 F4 E4 E4 D4_2 C4 C4 G4 G4 A4 A4 G4_2 F4 F4 E4 E4 D4 D4 C4_2'],
+  ['🎵 프레르 자크 (Frère Jacques)', 'C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4_2 E4 F4 G4_2 G4_0.5 A4_0.5 G4_0.5 F4_0.5 E4 C4 G4_0.5 A4_0.5 G4_0.5 F4_0.5 E4 C4 C4 G3 C4_2 C4 G3 C4_2 C5 D5 E5 C5 C5 D5 E5 C5 E5 F5 G5_2 E5 F5 G5_2 G5_0.5 A5_0.5 G5_0.5 F5_0.5 E5 C5 G5_0.5 A5_0.5 G5_0.5 F5_0.5 E5 C5 C5 G4 C5_2 C5 G4 C5_2 C4 D4 E4 C4 C4 D4 E4 C4 E4 F4 G4_2 E4 F4 G4_2 G4_0.5 A4_0.5 G4_0.5 F4_0.5 E4 C4 G4_0.5 A4_0.5 G4_0.5 F4_0.5 E4 C4 C4 G3 C4_4'],
+  ['🎵 환희의 송가', 'E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4_1.5 D4_0.5 D4_2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4_1.5 C4_0.5 C4_2 D4 D4 E4 C4 D4 E4_0.5 F4_0.5 E4 C4 D4 E4_0.5 F4_0.5 E4 D4 C4 D4 G3_2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4_1.5 C4_0.5 C4_2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 E4_1.5 D4_0.5 D4_2 E4 E4 F4 G4 G4 F4 E4 D4 C4 C4 D4 E4 D4_1.5 C4_0.5 C4_2 C4_4'],
+  ['🎵 징글벨', 'G3 E4 D4 C4 G3_3 G3_0.5 G3_0.5 G3 E4 D4 C4 A3_3 R A3 F4 E4 D4 B3_3 G4_0.5 G4_0.5 G4 F4 D4 E4 C4_3 R E4 E4 E4_2 E4 E4 E4_2 E4 G4 C4_1.5 D4_0.5 E4_4 F4 F4 F4_1.5 F4_0.5 F4 E4 E4 E4_0.5 E4_0.5 E4 D4 D4 E4 D4_2 G4_2 E4 E4 E4_2 E4 E4 E4_2 E4 G4 C4_1.5 D4_0.5 E4_4 F4 F4 F4_1.5 F4_0.5 F4 E4 E4 E4_0.5 E4_0.5 G4 G4 F4 D4 C4_4 E4 E4 E4_2 E4 E4 E4_2 E4 G4 C4_1.5 D4_0.5 E4_4 F4 F4 F4_1.5 F4_0.5 F4 E4 E4 E4_0.5 E4_0.5 E4 D4 D4 E4 D4_2 G4_2 F4 F4 F4_1.5 F4_0.5 F4 E4 E4 E4_0.5 E4_0.5 G4 G4 F4 D4 C4_4'],
+  ['🎵 We Wish You a Merry Christmas', 'G4 C5 C5_0.5 D5_0.5 C5_0.5 B4_0.5 A4 A4 A4 D5 D5_0.5 E5_0.5 D5_0.5 C5_0.5 B4 G4 G4 E5 E5_0.5 F5_0.5 E5_0.5 D5_0.5 C5 A4 G4_0.5 G4_0.5 A4 D5 B4 C5_2 G4 C5 C5 C5 B4_2 B4 C5 B4 A4 G4_2 D5 E5 D5_0.5 D5_0.5 C5_0.5 C5_0.5 G5 G4 G4_0.5 G4_0.5 A4 D5 B4 C5_2 G4 C5 C5_0.5 D5_0.5 C5_0.5 B4_0.5 A4 A4 A4 D5 D5_0.5 E5_0.5 D5_0.5 C5_0.5 B4 G4 G4 E5 E5_0.5 F5_0.5 E5_0.5 D5_0.5 C5 A4 G4_0.5 G4_0.5 A4 D5 B4 C5_2 G4 C5 C5 C5 B4_2 B4 C5 B4 A4 G4_2 D5 E5 D5_0.5 D5_0.5 C5_0.5 C5_0.5 G5 G4 G4_0.5 G4_0.5 A4 D5 B4 C5_2 A4 D5 B4 C5_3']
+];
+const BPM = [92, 100, 108, 120, 132];
+const BEAT_OFFSET = [0, 0, 0, 0, 1];   // 노래가 첫 마디 앞의 못갖춘마디(당김음)로 시작할 때 그 박자 수
+const BEAT_STEP = [4, 4, 4, 4, 3];     // 한 마디의 박자 수 (4/4, 3/4) → 킥·베이스가 마디 첫 박에 들어감
+const SPREAD=[1.1,1.7,2.3,2.6,2.9];   // 라운드별 타일이 좌우로 벌어지는 정도 (클수록 어려움)
 const GROW='🌱 키가 쑥쑥 크는 느낌이에요!';
 const S=2.2;                          // 타일 간격
 const HOP=.95;                        // 점프 높이
@@ -121,7 +117,9 @@ function land(b){
  if(d>t.hw+.12){fail();return}
  const perfect=d<.3;score+=perfect?15:10;t.pulse=1;
  evT[b].forEach(e=>{const dur=Math.min(1.8,e.dur*bd*.95),f=freq(e.n),dl=(e.start-b)*bd;tone(f,dur,'triangle',.34,dl);tone(f,dur*.6,'square',.05,dl)});
- kick();if(b%2)hat(.25);if(b%4===0)tone(130.8,bd*3,'sine',.22);
+ {const m=b-BEAT_OFFSET[R],step=BEAT_STEP[R],pos=((m%step)+step)%step;   // 마디 안에서 몇 번째 박인지 (0 = 첫 박)
+  if(m>=0&&pos===0){kick();tone(130.8,bd*step*.9,'sine',.22)}   // 마디 첫 박: 킥 + 베이스
+  else{if(m>=0&&step===4&&pos===2)kick();hat(.25)}}
  if(perfect)pf('Perfect!');
  hud();$('pg').style.width=((b+1)/L*100)+'%';
  if(b===L-1)roundDone()}
