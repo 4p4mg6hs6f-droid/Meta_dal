@@ -79,6 +79,7 @@ function logEv(e, d) {
 }
 
 // ---------- /admin/log 를 읽기 쉽게 정리 ----------
+const GN = { snowman: '눈사람', tilehop: '타일홉', injection: '주사놓기' };
 const MN = { recep: '접수하기', news: '소식보기', sit: '의자에 앉기', steth: '진료받기', shot: '주사맞기', snack: '간식먹기', cafe: '카페대기실', read: '책읽기', xray: '엑스레이', iv: '수액', rabbit: '토끼 먹이', squirrel: '다람쥐 먹이', hug: '동물 안기' };
 function fmtLog(rows) {
   const ev = rows.map(r => { try { return JSON.parse(r); } catch { return null; } }).filter(Boolean).reverse();   // 오래된 것부터 처리
@@ -96,7 +97,8 @@ function fmtLog(rows) {
       if (s != null) { const m = Math.round((ms(e.t) - s) / 60000); d = '  · ' + (m < 1 ? '1분 미만' : m + '분') + ' 머묾'; open.delete(k); }
       msg = '⚪ 나감    ' + who + d;
     } else if (e.e === '미션') msg = '⭐ 미션    ' + who + '  · ' + (MN[e.m] || e.m);
-    else if (e.e === '게임') msg = '🎮 게임    ' + who + '  · ' + e.g + ' ' + e.s + '점';
+    else if (e.e === '게임시작') msg = '▶️ 게임시작 ' + who + '  · ' + (GN[e.g] || e.g);
+    else if (e.e === '게임') msg = '🎮 게임끝  ' + who + '  · ' + (GN[e.g] || e.g) + ' ' + e.s + '점';
     else msg = '•  ' + e.e + '  ' + JSON.stringify(e);
     out.push({ day: e.t.slice(5, 10), text: e.t.slice(11, 16) + '  ' + msg });
   }
@@ -312,6 +314,10 @@ wss.on('connection', (ws, req) => {
       if (typeof m.g !== 'string' || !Object.hasOwn(GAMES, m.g) || typeof m.on !== 'boolean' || !checkPin(ws.ip, m.pin)) return;
       settings.games[m.g] = m.on; saveSettings(); logEv('게임설정', { g: m.g, on: m.on });
       broadcast({ t: 'games', g: m.g, on: m.on });
+    } else if (m.t === 'g') {                          // 미니 게임 시작 기록 (로그용)
+      if (typeof m.g === 'string' && Object.hasOwn(GAMES, m.g) && Date.now() - (ws.lastG || 0) > 2000) {
+        ws.lastG = Date.now(); logEv('게임시작', { u: ws.cid ? uidOf(ws.cid) : '-', n: me.n, g: m.g });
+      }
     } else if (m.t === 'rel') {
       for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a);
     } else if (m.t === 's' && typeof m.s === 'string') {
@@ -334,7 +340,6 @@ const K = 1 / 40, gx = px => px * K - 6.4, gz = py => py * K - 4.5;
 const AR = { x1: gx(-280), x2: gx(780), z1: gz(-280), z2: gz(680) };
 const TREES = [[-60, 520], [430, 590], [570, 500], [-150, 220], [640, 40]].map(([x, y]) => ({ x: gx(x), z: gz(y) }));
 const BENCH = [[-273, 248, -217, 352], [712, 248, 768, 352]];   // index.html 의 벤치와 같은 위치
-const inBldP = (x, y, p) => (x > -8 - p && x < 347 + p && y > -194 - p && y < 414 + p) || (x > 336 - p && x < 520 + p && y > -8 - p && y < 350 + p);
 const inBldP = (x, y, p) => (x > -8 - p && x < 347 + p && y > -194 - p && y < 414 + p) || (x > 336 - p && x < 520 + p && y > -8 - p && y < 350 + p);
 const free = (x, z) => {
   if (!(x > AR.x1 + .25 && x < AR.x2 - .25 && z > AR.z1 + .25 && z < AR.z2 - .25)) return false;
