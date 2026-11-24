@@ -333,10 +333,14 @@ setInterval(() => {                                      // 끊긴 연결 정리
 const K = 1 / 40, gx = px => px * K - 6.4, gz = py => py * K - 4.5;
 const AR = { x1: gx(-280), x2: gx(780), z1: gz(-280), z2: gz(680) };
 const TREES = [[-60, 520], [430, 590], [570, 500], [-150, 220], [640, 40]].map(([x, y]) => ({ x: gx(x), z: gz(y) }));
+const BENCH = [[-273, 248, -217, 352], [712, 248, 768, 352]];   // index.html 의 벤치와 같은 위치
+const inBldP = (x, y, p) => (x > -8 - p && x < 347 + p && y > -194 - p && y < 414 + p) || (x > 336 - p && x < 520 + p && y > -8 - p && y < 350 + p);
 const inBldP = (x, y, p) => (x > -8 - p && x < 347 + p && y > -194 - p && y < 414 + p) || (x > 336 - p && x < 520 + p && y > -8 - p && y < 350 + p);
 const free = (x, z) => {
   if (!(x > AR.x1 + .25 && x < AR.x2 - .25 && z > AR.z1 + .25 && z < AR.z2 - .25)) return false;
   if (TREES.some(t => Math.hypot(x - t.x, z - t.z) <= .4)) return false;
+  const bx = (x + 6.4) / K, bz = (z + 4.5) / K;
+  if (BENCH.some(r => bx > r[0] && bx < r[2] && bz > r[1] && bz < r[3])) return false;   // 벤치
   return !inBldP((x + 6.4) / K, (z + 4.5) / K, 14);
 };
 const FLEE = 3.2;
