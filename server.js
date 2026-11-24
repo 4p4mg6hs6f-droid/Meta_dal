@@ -24,13 +24,14 @@ const server = http.createServer(async (req, res) => {
     try {
       const rows = KV ? await kvCmd(['LRANGE', LOG_KEY, 0, 199]) : [];
       res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end((rows && rows.length ? rows.join('\n') : '기록 없음 (Upstash 미사용이면 Render Logs 탭에서 확인)'));
+      return res.end(rows && rows.length ? fmtLog(rows) : '기록 없음 (Upstash 미사용이면 Render Logs 탭에서 확인)');
     } catch (e) { res.writeHead(500); return res.end('error'); }
   }
   if ((req.url || '').startsWith('/api/game-score')) return gameApi(req, res);
   let p;
   try { p = decodeURIComponent((req.url || '/').split('?')[0]); }
-  catch { res.writeHead(400); return res.end('bad request'); }  if (p === '/') p = '/index.html';
+  catch { res.writeHead(400); return res.end('bad request'); }
+  if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(ROOT, p));
   if (!file.startsWith(ROOT + path.sep)) { res.writeHead(403); return res.end('forbidden'); }
   const rel = path.relative(ROOT, file).split(path.sep);
@@ -75,6 +76,34 @@ function logEv(e, d) {
     method: 'POST', headers: { Authorization: 'Bearer ' + UP_TOK, 'Content-Type': 'application/json' },
     body: JSON.stringify([['LPUSH', LOG_KEY, line], ['LTRIM', LOG_KEY, 0, 499]]), signal: AbortSignal.timeout(8000)
   }).catch(() => {});
+}
+
+// ---------- /admin/log 를 읽기 쉽게 정리 ----------
+const MN = { recep: '접수하기', news: '소식보기', sit: '의자에 앉기', steth: '진료받기', shot: '주사맞기', snack: '간식먹기', cafe: '카페대기실', read: '책읽기', xray: '엑스레이', iv: '수액', rabbit: '토끼 먹이', squirrel: '다람쥐 먹이', hug: '동물 안기' };
+function fmtLog(rows) {
+  const ev = rows.map(r => { try { return JSON.parse(r); } catch { return null; } }).filter(Boolean).reverse();   // 오래된 것부터 처리
+  const open = new Map(), out = [], users = new Set();
+  let joins = 0;
+  const ms = t => Date.parse(String(t).replace(' ', 'T') + '+09:00');
+  for (const e of ev) {
+    const who = (e.n || '?') + (e.u && e.u !== '-' ? ' (' + e.u + ')' : '');
+    let msg;
+    if (e.e === '접속') {
+      joins++; if (e.u && e.u !== '-') users.add(e.u); open.set(e.id + '|' + e.u, ms(e.t));
+      msg = '🟢 들어옴  ' + who + '  · 현재 ' + e.인원 + '명';
+    } else if (e.e === '퇴장') {
+      const k = e.id + '|' + e.u, s = open.get(k); let d = '';
+      if (s != null) { const m = Math.round((ms(e.t) - s) / 60000); d = '  · ' + (m < 1 ? '1분 미만' : m + '분') + ' 머묾'; open.delete(k); }
+      msg = '⚪ 나감    ' + who + d;
+    } else if (e.e === '미션') msg = '⭐ 미션    ' + who + '  · ' + (MN[e.m] || e.m);
+    else if (e.e === '게임') msg = '🎮 게임    ' + who + '  · ' + e.g + ' ' + e.s + '점';
+    else msg = '•  ' + e.e + '  ' + JSON.stringify(e);
+    out.push({ day: e.t.slice(5, 10), text: e.t.slice(11, 16) + '  ' + msg });
+  }
+  const lines = ['최근 ' + ev.length + '건 · 접속 ' + joins + '회 · 서로 다른 기기 ' + users.size + '대 (최신이 위)', ''];
+  let day = '';
+  for (const o of out.reverse()) { if (o.day !== day) { day = o.day; lines.push('── ' + day + ' ──'); } lines.push(o.text); }
+  return lines.join('\n');
 }
 
 // ---------- 선생님 이름표 (모든 접속자에게 공유) ----------
@@ -184,9 +213,9 @@ function broadcastLb() {
 }
 setInterval(() => { if (wss.clients.size) broadcastLb(); }, 5000);
 
-
 // ---------- 게임 점수 (눈사람 게임 등) ----------
-const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 } };   // 새 게임은 여기에 한 줄 추가하면 켜기/끄기도 자동 지원   // cool: 같은 사람이 다시 제출할 수 있는 최소 간격(초)
+// 새 게임은 여기에 한 줄 추가하면 켜기/끄기도 자동 지원. cool: 같은 사람이 다시 제출할 수 있는 최소 간격(초)
+const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 } };
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 function gameApi(req, res) {
   if (req.method === 'GET') {
@@ -304,13 +333,10 @@ setInterval(() => {                                      // 끊긴 연결 정리
 const K = 1 / 40, gx = px => px * K - 6.4, gz = py => py * K - 4.5;
 const AR = { x1: gx(-280), x2: gx(780), z1: gz(-280), z2: gz(680) };
 const TREES = [[-60, 520], [430, 590], [570, 500], [-150, 220], [640, 40]].map(([x, y]) => ({ x: gx(x), z: gz(y) }));
-const BENCH = [[-273, 248, -217, 352], [712, 248, 768, 352]];   // index.html 의 벤치와 같은 위치
 const inBldP = (x, y, p) => (x > -8 - p && x < 347 + p && y > -194 - p && y < 414 + p) || (x > 336 - p && x < 520 + p && y > -8 - p && y < 350 + p);
 const free = (x, z) => {
   if (!(x > AR.x1 + .25 && x < AR.x2 - .25 && z > AR.z1 + .25 && z < AR.z2 - .25)) return false;
   if (TREES.some(t => Math.hypot(x - t.x, z - t.z) <= .4)) return false;
-  const bx = (x + 6.4) / K, bz = (z + 4.5) / K;
-  if (BENCH.some(r => bx > r[0] && bx < r[2] && bz > r[1] && bz < r[3])) return false;   // 벤치
   return !inBldP((x + 6.4) / K, (z + 4.5) / K, 14);
 };
 const FLEE = 3.2;
