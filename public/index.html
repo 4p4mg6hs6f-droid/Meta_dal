@@ -935,7 +935,7 @@ let gameOpen=false,gameFr=null;
 function openGame(id){const g=GAMES[id];if(!g)return;
  if(!gameOn(id)){say(me,'이 게임은 지금 쉬는 중이에요 💤',2200);return}
  if(g.mode==='page'){try{sessionStorage.setItem('dkpos',JSON.stringify(PX(me.g.position)))}catch(e){}location.href=g.url;return}
- if(gameFr)return;gameOpen=true;emClose();
+ if(gameFr)return;gameOpen=true;emClose();MP.send({t:'g',g:id});
  gameFr=document.createElement('iframe');gameFr.src=g.url;gameFr.setAttribute('allow','autoplay');
  gameFr.style.cssText='position:fixed;inset:0;width:100%;height:100%;border:0;z-index:150;background:#0b1030';document.body.appendChild(gameFr)}
 function gameClose(){if(gameFr){gameFr.remove();gameFr=null}gameOpen=false;last=performance.now();try{if(BG.out)bgApply(.3)}catch(e){}}
@@ -1060,26 +1060,11 @@ function buildXmas(){XM.built=true;XM.fr=[];
  {const sm=XM.small;sm.g.traverse(c=>{if(c.isMesh)c.userData.vis=()=>snowOn&&gameOn('snowman')});mk([sm.g],()=>run(t=>snowTalk(sm,t)));
   const tg=mkTag(sm,'크리스마스 파티',false);tg.e.querySelector('.av').textContent='⛄';tg.e.style.pointerEvents='auto';tg.e.style.cursor='pointer';
   tg.e.addEventListener('pointerup',ev=>{ev.stopPropagation();if(snowOn&&!gameOpen&&gameOn('snowman'))run(t=>snowTalk(sm,t))});XM.tag=tg}
- // 내리는 눈 (눈송이 5종)
- function flakeTex(k){const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');
-  x.translate(32,32);x.strokeStyle=x.fillStyle='#fff';x.lineCap='round';x.lineJoin='round';
-  const arms=f=>{for(let i=0;i<6;i++){x.save();x.rotate(i*Math.PI/3);f();x.restore()}};
-  const ln=(a,b,c2,d)=>{x.beginPath();x.moveTo(a,b);x.lineTo(c2,d);x.stroke()};
-  if(k===0){x.lineWidth=3;arms(()=>{ln(0,0,0,-28);ln(0,-16,-8,-24);ln(0,-16,8,-24)})}
-  else if(k===1){x.lineWidth=2.6;arms(()=>{ln(0,0,0,-22);x.beginPath();x.arc(0,-26,4.5,0,7);x.fill()})}
-  else if(k===2){x.lineWidth=2.6;arms(()=>{ln(0,0,0,-28);ln(0,-9,-7,-16);ln(0,-9,7,-16);ln(0,-19,-6,-25);ln(0,-19,6,-25)})}
-  else if(k===3){x.lineWidth=2;arms(()=>{ln(0,-5,0,-26);x.beginPath();x.moveTo(0,-28);x.lineTo(-5,-20);x.lineTo(0,-12);x.lineTo(5,-20);x.closePath();x.fill()});
-   x.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3;i?x.lineTo(Math.cos(a)*7,Math.sin(a)*7):x.moveTo(Math.cos(a)*7,Math.sin(a)*7)}x.closePath();x.fill()}
-  else{x.lineWidth=2.4;x.beginPath();for(let i=0;i<6;i++){const a=i*Math.PI/3+Math.PI/6;i?x.lineTo(Math.cos(a)*18,Math.sin(a)*18):x.moveTo(Math.cos(a)*18,Math.sin(a)*18)}x.closePath();x.stroke();
-   arms(()=>{ln(0,0,0,-28);ln(0,-24,-4,-28);ln(0,-24,4,-28)})}
-  return new THREE.CanvasTexture(c)}
- const fl=new THREE.Group();fl.frustumCulled=false;XM.fl=fl;
- for(let k=0;k<5;k++){const n=64,pos=new Float32Array(n*3),vy=[];
-  for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*22;pos[i*3+1]=Math.random()*7;pos[i*3+2]=(Math.random()-.5)*22;vy.push(.4+Math.random()*.6)}
-  const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(pos,3));
-  const pt=new THREE.Points(fg,new THREE.PointsMaterial({map:flakeTex(k),size:.24+k%3*.03,transparent:true,opacity:.95,alphaTest:.05,depthWrite:false}));
-  pt.frustumCulled=false;pt.userData.vy=vy;fl.add(pt)}
- S.add(fl);reg(fl)}
+ // 내리는 눈
+ const n=320,pos=new Float32Array(n*3);XM.n=n;XM.vy=[];
+ for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*22;pos[i*3+1]=Math.random()*7;pos[i*3+2]=(Math.random()-.5)*22;XM.vy.push(.5+Math.random()*.7)}
+ const fg=new THREE.BufferGeometry();fg.setAttribute('position',new THREE.BufferAttribute(pos,3));
+ const fl=new THREE.Points(fg,new THREE.PointsMaterial({color:'#ffffff',size:.09,transparent:true,opacity:.9,depthWrite:false}));fl.frustumCulled=false;S.add(fl);reg(fl);XM.fl=fl}
 function xmasSet(on){snowOn=on;if(on&&!XM.built)buildXmas();
  if(GR&&XM.snowMat)GR.material=on?XM.snowMat:GRM;
  XM.all.forEach(o=>o.visible=on);(XM.fr||[]).forEach(m=>m.visible=!on);snowTagUpd();
@@ -1091,10 +1076,9 @@ function xmasSet(on){snowOn=on;if(on&&!XM.built)buildXmas();
 function xmasTick(dt){if(!XM.built||!snowOn)return;
  for(let k=0;k<BCOL.length;k++){const f=.5+.5*Math.sin(T*3+k*1.3)*Math.cos(T*1.1+k);XM.bm[k].color.copy(XM.bc[k]).multiplyScalar(.4+.6*f);XM.hm[k].opacity=.08+.3*f}
  XM.star.rotation.y=Math.sin(T*.9)*.5;XM.halo.scale.setScalar(1+.12*Math.sin(T*2.2));
- XM.fl.children.forEach(p=>{const a=p.geometry.attributes.position,ar=a.array,vy=p.userData.vy;
-  for(let i=0;i<vy.length;i++){ar[i*3+1]-=vy[i]*dt;ar[i*3]+=Math.sin(T*.8+i)*.15*dt;if(ar[i*3+1]<0){ar[i*3+1]=7;ar[i*3]=(Math.random()-.5)*22;ar[i*3+2]=(Math.random()-.5)*22}}
-  a.needsUpdate=true});
- XM.fl.position.set(me.g.position.x,0,me.g.position.z);XM.fl.visible=outd(me)}
+ const a=XM.fl.geometry.attributes.position,ar=a.array;
+ for(let i=0;i<XM.n;i++){ar[i*3+1]-=XM.vy[i]*dt;ar[i*3]+=Math.sin(T*.8+i)*.15*dt;if(ar[i*3+1]<0){ar[i*3+1]=7;ar[i*3]=(Math.random()-.5)*22;ar[i*3+2]=(Math.random()-.5)*22}}
+ a.needsUpdate=true;XM.fl.position.set(me.g.position.x,0,me.g.position.z);XM.fl.visible=outd(me)}
 xmasSet(curView==='xmas');
 // 루프
 function pose(p,t){[p.armL,p.armR,p.legL,p.legR].forEach(a=>a.rotation.set(0,0,0));const m0=p.mode,m=m0=='feed'?'idle':m0;if(p!==me)p.feed=m0=='feed';
