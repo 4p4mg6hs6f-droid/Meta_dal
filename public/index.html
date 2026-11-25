@@ -781,7 +781,7 @@ let ropeProp=null;
  [[.3,.05],[.2,.12]].forEach(a=>{const r=new THREE.Mesh(new THREE.TorusGeometry(a[0],.035,6,22),M('#ff5d6c'));r.rotation.x=Math.PI/2;r.position.y=a[1];g.add(r)});
  [-1,1].forEach(s=>{const h=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.32,8),M('#ff9f1c'));h.rotation.z=Math.PI/2;h.position.set(s*.5,.06,.05);g.add(h)});
  const ht=hitMesh(.6,.5);ht.position.y=.25;g.add(ht);
- g.position.set(p.x,.5,p.z);g.rotation.y=-Math.PI/2;g.scale.setScalar(.8);   // 위에서 볼 때 시계 방향 90도S.add(g);ropeProp=g;
+ g.position.set(p.x,.5,p.z);g.rotation.y=-Math.PI/2;g.scale.setScalar(.8);S.add(g);ropeProp=g;   // 회전: 위에서 볼 때 시계 방향 90도
  mk([g],()=>run(t=>ropeTalk(t)));
  g.traverse(c=>{if(c.isMesh)c.userData.vis=()=>gameOn('jumprope')})}
 async function ropeTalk(t){
