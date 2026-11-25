@@ -79,7 +79,7 @@ function logEv(e, d) {
 }
 
 // ---------- /admin/log 를 읽기 쉽게 정리 ----------
-const GN = { snowman: '눈사람', tilehop: '타일홉', injection: '주사놓기' };
+const GN = { snowman: '눈사람', tilehop: '타일홉', injection: '주사놓기', jumprope: '줄넘기' };
 const MN = { recep: '접수하기', news: '소식보기', sit: '의자에 앉기', steth: '진료받기', shot: '주사맞기', snack: '간식먹기', cafe: '카페대기실', read: '책읽기', xray: '엑스레이', iv: '수액', rabbit: '토끼 먹이', squirrel: '다람쥐 먹이', hug: '동물 안기' };
 function fmtLog(rows) {
   const ev = rows.map(r => { try { return JSON.parse(r); } catch { return null; } }).filter(Boolean).reverse();   // 오래된 것부터 처리
@@ -217,7 +217,7 @@ setInterval(() => { if (wss.clients.size) broadcastLb(); }, 5000);
 
 // ---------- 게임 점수 (눈사람 게임 등) ----------
 // 새 게임은 여기에 한 줄 추가하면 켜기/끄기도 자동 지원. cool: 같은 사람이 다시 제출할 수 있는 최소 간격(초)
-const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 } };
+const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 }, jumprope: { min: 0, max: 1200, cool: 60 } };
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 function gameApi(req, res) {
   if (req.method === 'GET') {
