@@ -743,7 +743,8 @@ const BENCH_R=[];
  [-.95,.95].forEach(z=>{bx(.06,.62,.08,DK,0,.25,z,bg);bx(.08,.46,.08,MT,.3,.23,z);bx(.08,.46,.08,MT,-.3,.23,z);bx(.7,.06,.08,MT,0,.42,z);bx(.55,.05,.1,DK,.02,.72,z);bx(.06,.25,.08,MT,.27,.6,z)});
  const p=P(x,y);g.position.set(p.x,0,p.z);g.rotation.y=ry;S.add(g);
  const r=[x-18,y-42,x+18,y+42];OB.push(r);OBR.push(r);rects.push(r);BENCH_R.push([x-28,y-52,x+28,y+52]);
- mk([g],()=>run(t=>benchSit(x,y,ry,t)))});
+ [-1,1].forEach(sd=>{const hb=new THREE.Mesh(new THREE.BoxGeometry(.9,.9,.95),new THREE.MeshBasicMaterial({visible:false}));hb.position.set(0,.45,sd*.5);g.add(hb);   // 벤치 좌석 2곳 (두 명이 앉을 수 있어요)
+  const dy=(ry===0?sd:-sd)*20;mk([hb],()=>run(t=>benchSit(x,y+dy,ry,t)))})});
 async function benchSit(x,y,ry,t){const left=ry===0;if(!await go(x,y))return;
  face(left?Math.PI/2:-Math.PI/2);me.mode='sit';me.sitY=.07;me.g.position.y=.07;sfx('sit');
  if(!left||!gameOn('tilehop')){say(me,'바람이 시원해~ 🍃',2500);return}
@@ -776,16 +777,16 @@ async function pickItem(o,t){
 treePos.concat(tuftPos).forEach(o=>mk([o.g],()=>run(t=>pickItem(o,t))));
 // ===== 풀밭 줄넘기 줄: 오른쪽 벤치(산책 벤치 반대편) 위에 놓여 있고, 터치하면 줄넘기 게임 =====
 let ropeProp=null;
-{const g=new THREE.Group(),p=P(740,300);
+{const g=new THREE.Group(),p=P(740,320);   // 오른쪽 벤치의 두 자리 중 아래쪽(앉은 사람 기준 왼쪽) 자리
  [[.3,.05],[.2,.12]].forEach(a=>{const r=new THREE.Mesh(new THREE.TorusGeometry(a[0],.035,6,22),M('#ff5d6c'));r.rotation.x=Math.PI/2;r.position.y=a[1];g.add(r)});
  [-1,1].forEach(s=>{const h=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.32,8),M('#ff9f1c'));h.rotation.z=Math.PI/2;h.position.set(s*.5,.06,.05);g.add(h)});
  const ht=hitMesh(.6,.5);ht.position.y=.25;g.add(ht);
- g.position.set(p.x,.5,p.z);g.scale.setScalar(.8);S.add(g);ropeProp=g;
+ g.position.set(p.x,.5,p.z);g.rotation.y=-Math.PI/2;g.scale.setScalar(.8);   // 위에서 볼 때 시계 방향 90도S.add(g);ropeProp=g;
  mk([g],()=>run(t=>ropeTalk(t)));
  g.traverse(c=>{if(c.isMesh)c.userData.vis=()=>gameOn('jumprope')})}
 async function ropeTalk(t){
  if(!gameOn('jumprope'))return;
- if(!await go(700,300))return;if(t!==token||gameOpen)return;
+ if(!await go(700,320))return;if(t!==token||gameOpen)return;
  face(Math.PI/2);say(me,'줄넘기 줄이다! 🪢',1800);await sleep(1500);if(t!==token||gameOpen)return;
  panel('🪢 줄넘기',['<b>줄넘기 게임을 할까요?</b>','<button class="chip on" onclick="ropeYes()">좋아요</button><button class="chip" onclick="ropeNo()">싫어요</button>'])}
 function ropeYes(){pn.style.display='none';openGame('jumprope')}
