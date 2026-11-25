@@ -774,19 +774,19 @@ async function pickItem(o,t){
  me.mode='idle';const nh=o.kind==='tree'?'acorn':'grass',swapped=holding&&holding!==nh;holding=nh;attachHeld();pickT=1.5;sfx('pick');
  say(me,(swapped?(nh==='grass'?'도토리는 내려놓고 ':'풀은 내려놓고 '):'')+(nh==='grass'?'풀을 뽑았어요 🌿 토끼에게 가 볼까?':'도토리를 주웠어요 🌰 다람쥐에게 가 볼까?'),2800)}
 treePos.concat(tuftPos).forEach(o=>mk([o.g],()=>run(t=>pickItem(o,t))));
-// ===== 풀밭 줄넘기 줄: 터치하면 가까이 가서 줄넘기 게임 (병원 입구 쪽 풀밭) =====
+// ===== 풀밭 줄넘기 줄: 오른쪽 벤치(산책 벤치 반대편) 위에 놓여 있고, 터치하면 줄넘기 게임 =====
 let ropeProp=null;
-{const g=new THREE.Group(),p=P(360,470);
+{const g=new THREE.Group(),p=P(740,300);
  [[.3,.05],[.2,.12]].forEach(a=>{const r=new THREE.Mesh(new THREE.TorusGeometry(a[0],.035,6,22),M('#ff5d6c'));r.rotation.x=Math.PI/2;r.position.y=a[1];g.add(r)});
  [-1,1].forEach(s=>{const h=new THREE.Mesh(new THREE.CylinderGeometry(.05,.05,.32,8),M('#ff9f1c'));h.rotation.z=Math.PI/2;h.position.set(s*.5,.06,.05);g.add(h)});
  const ht=hitMesh(.6,.5);ht.position.y=.25;g.add(ht);
- g.position.set(p.x,0,p.z);S.add(g);ropeProp=g;
+ g.position.set(p.x,.5,p.z);g.scale.setScalar(.8);S.add(g);ropeProp=g;
  mk([g],()=>run(t=>ropeTalk(t)));
  g.traverse(c=>{if(c.isMesh)c.userData.vis=()=>gameOn('jumprope')})}
 async function ropeTalk(t){
  if(!gameOn('jumprope'))return;
- if(!await go(360,492))return;if(t!==token||gameOpen)return;
- face(Math.PI);say(me,'줄넘기 줄이다! 🪢',1800);await sleep(1500);if(t!==token||gameOpen)return;
+ if(!await go(700,300))return;if(t!==token||gameOpen)return;
+ face(Math.PI/2);say(me,'줄넘기 줄이다! 🪢',1800);await sleep(1500);if(t!==token||gameOpen)return;
  panel('🪢 줄넘기',['<b>줄넘기 게임을 할까요?</b>','<button class="chip on" onclick="ropeYes()">좋아요</button><button class="chip" onclick="ropeNo()">싫어요</button>'])}
 function ropeYes(){pn.style.display='none';openGame('jumprope')}
 function ropeNo(){pn.style.display='none';say(me,'다음에 할게요~ 👋',2000)}
