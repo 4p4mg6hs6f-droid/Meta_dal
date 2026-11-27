@@ -112,7 +112,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:
 <button id="mub" onclick="muteToggle()" aria-label="소리 끄기" title="소리 끄기">🔊</button>
 <button id="bgb" onclick="bgmCycle()" aria-label="배경음악" title="배경음악">🎵♪</button>
 <button id="exb" onclick="quitApp()" aria-label="나가기" title="나가기">⏻</button>
-<div id="bye"><div>👋 달 소아청소년과를 나왔어요</div><div style="font-size:14px;opacity:.75">이 창을 닫거나 앱을 종료해 주세요</div><button onclick="document.getElementById('bye').style.display='none'">다시 들어가기</button></div>
+<div id="bye"><div id="byeMsg">👋 달 소아청소년과를 나왔어요</div><div style="font-size:14px;opacity:.75">이 창을 닫거나 앱을 종료해 주세요</div><button onclick="comeBack()">다시 들어가기</button></div>
 <script src="three.min.js"></script>
 <script>
 const K=1/40,P=(x,y)=>new THREE.Vector3(x*K-6.4,0,y*K-4.5),PX=v=>[(v.x+6.4)/K,(v.z+4.5)/K];
@@ -453,7 +453,19 @@ function mkTag(p,name,mine){const e=document.createElement('div');e.className='b
 const myTag=mkTag(me,myName,true);
 function openName(){panel('✏️ 이름 바꾸기',['<input id="nmi" maxlength="24" value="'+myName.replace(/"/g,'&quot;')+'" placeholder="이름 (최대 24글자)">','<button class="chip on" onclick="saveName()">저장</button>']);setTimeout(()=>{const i=document.getElementById('nmi');if(i){i.focus();i.select()}},60)}
 function saveName(){const v=document.getElementById('nmi').value.trim().slice(0,24);if(v){myName=v;setName(myTag,v);try{localStorage.setItem('czname',v)}catch(e){}}pn.style.display='none'}
-function quitApp(){try{window.close()}catch(e){}setTimeout(()=>{document.getElementById('bye').style.display='flex'},200)}
+function quitApp(idle){
+  MP.disconnect();
+  document.getElementById('byeMsg').textContent=idle===true?'😴 5분 동안 움직임이 없어서 나왔어요':'👋 달 소아청소년과를 나왔어요';
+  if(idle!==true){try{window.close()}catch(e){}}
+  setTimeout(()=>{document.getElementById('bye').style.display='flex'},idle===true?0:200)}
+function comeBack(){document.getElementById('bye').style.display='none';lastAct=Date.now();MP.reconnect()}
+// 5분간 아무 조작이 없으면 자동 나가기
+const IDLE_MS=5*60*1000;let lastAct=Date.now();
+const act=()=>{lastAct=Date.now()};
+['pointerdown','keydown','wheel','touchstart'].forEach(ev=>addEventListener(ev,act,{passive:true,capture:true}));
+setInterval(()=>{
+  if(gameOpen){lastAct=Date.now();return}
+  if(MP.on()&&Date.now()-lastAct>IDLE_MS)quitApp(true)},10000);
 // 이동
 let path=[],pr=null,token=0,camA=0,camP=.6,zoom=1;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -902,6 +914,7 @@ const MP=(()=>{
   apply(p,d);stat2();return p}
  function rem(id){const p=R.get(id);if(!p)return;S.remove(p.g);if(p.tag){p.tag.e.remove();const i=bs.indexOf(p.tag);if(i>=0)bs.splice(i,1)}R.delete(id);stat2()}
  function connect(){try{ws=new WebSocket(url)}catch(e){retry();return}
+  const w=ws;
   ws.onopen=()=>{opened=true;tries=0;lastSent='';stat2()};
   ws.onmessage=ev=>{let m;try{m=JSON.parse(ev.data)}catch(e){return}
    if(m.t==='hello'){myId=m.id;m.players.forEach(add);if(m.staff)stRemote(m.staff);if(m.view)applyView(m.view);if(m.games)applyGames(m.games);
@@ -919,9 +932,12 @@ const MP=(()=>{
    else if(m.t==='rel'){const a=AN[m.a];if(a){a.hugBy=0;a.x=a.nx=m.x;a.z=a.nz=m.z;if(m.p===myId){hugT=0;if(me.mode==='hug')me.mode='idle'}}}
    else if(m.t==='s'){const p=R.get(m.id);if(p)say(p,m.s,m.ms)}
    else if(m.t==='bye')rem(m.id)};
-  ws.onclose=()=>{[...R.keys()].forEach(rem);stat.textContent='⚪ 오프라인';retry()};
+  ws.onclose=()=>{if(w!==ws)return;[...R.keys()].forEach(rem);stat.textContent='⚪ 오프라인';retry()};
   ws.onerror=()=>{}}
- function retry(){tries++;if(!opened&&tries>3)return;setTimeout(connect,Math.min(30000,1500*tries))}
+ let manual=false;
+ function retry(){if(manual)return;tries++;if(!opened&&tries>3)return;setTimeout(connect,Math.min(30000,1500*tries))}
+ function disconnect(){manual=true;if(ws){try{ws.close()}catch(e){}}[...R.keys()].forEach(rem);stat.textContent='⚪ 오프라인'}
+ function reconnect(){manual=false;tries=0;opened=true;if(!ws||ws.readyState>1)connect()}
  window.MPsay=(txt,ms)=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:'s',s:txt,ms}))};
  function tick(dt){
   acc+=dt;if(acc>=.1){acc=0;if(ws&&ws.readyState===1){const i=info(),s=JSON.stringify(i);if(s!==lastSent){ws.send(JSON.stringify(Object.assign({t:'u'},i)));lastSent=s}}}
@@ -930,7 +946,7 @@ const MP=(()=>{
    let da=p.try-(g.rotation.y-(p.yo||0));da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*12);
    const m=p.mode;g.position.y=m==='lie'?.8:(m==='sit'||m==='read')?(p.sy??.07):m==='walk'?Math.abs(Math.sin(T*10))*.05:m==='cheer'?Math.abs(Math.sin(T*7))*.32:0;
    g.rotation.x=m==='lie'?-Math.PI/2:(p.tilt||0);if(p.book)p.book.visible=m==='read';pose(p,T)})}
- connect();return{tick,R,live:()=>performance.now()-lastAn<2500,myId:()=>myId,send:o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))}}})();
+ connect();return{tick,R,live:()=>performance.now()-lastAn<2500,myId:()=>myId,send:o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))},disconnect,reconnect,on:()=>!!ws&&ws.readyState===1}})();
 // ===== 미니게임 (게임마다 frame=병원 위에 겹쳐서, page=페이지 이동 중 선택) =====
 // ★ 새 게임 추가 방법: ① games/새게임.html 넣기 ② 아래 GAMES 에 한 줄 추가(name 은 설정창에 보이는 이름)
 //   ③ server.js 의 GAMES(점수 규칙)에 같은 id 한 줄 추가 ④ 입구(NPC·물건)에서 openGame('id') 호출 + gameOn('id') 확인
