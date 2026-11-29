@@ -7,7 +7,7 @@ const PORT = process.env.PORT || 3000;
 // public 폴더가 있으면 거기서, 없으면(파일을 폴더 없이 올린 경우) 이 폴더에서 화면 파일을 서빙
 const PUB = path.join(__dirname, 'public');
 const ROOT = fs.existsSync(PUB) ? PUB : __dirname;
-const DENY = new Set(['scores.json', 'staff.json', 'settings.json', 'server.js', 'package.json', 'package-lock.json', 'readme.txt', 'readme.md']);
+const DENY = new Set(['scores.json', 'staff.json', 'settings.json', 'stats.html', 'server.js', 'package.json', 'package-lock.json', 'readme.txt', 'readme.md']);
 const MAX_PLAYERS = 50;
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -16,15 +16,29 @@ const MIME = {
 };
 
 const server = http.createServer(async (req, res) => {
-  if ((req.url || '').startsWith('/admin/log')) {            // 접속 로그 보기 (STAFF_PIN 필요)
+  if ((req.url || '').startsWith('/admin/stats')) {          // 통계 대시보드 (STAFF_PIN 필요)
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
     let pin = '';
     try { pin = new URL(req.url, 'http://x').searchParams.get('pin') || ''; } catch {}
     if (!checkPin(ip, pin)) { res.writeHead(403); return res.end('forbidden'); }
+    if ((req.url || '').startsWith('/admin/stats.json')) {
+      try { return jsonRes(res, 200, KV ? await statsData() : { error: 'nokv' }); }
+      catch (e) { console.error('통계 읽기 실패:', e.message); return jsonRes(res, 500, { error: 'fail' }); }
+    }
+    const f = [path.join(__dirname, 'stats.html'), path.join(PUB, 'stats.html')].find(x => fs.existsSync(x));
+    if (!f) { res.writeHead(404); return res.end('stats.html 파일을 server.js 옆에 넣어 주세요'); }
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+    return res.end(fs.readFileSync(f));
+  }
+  if ((req.url || '').startsWith('/admin/log')) {            // 접속 로그 보기 (STAFF_PIN 필요)
+    const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
+    let pin = '', fu = '', fm = '', fg = '';
+    try { const q = new URL(req.url, 'http://x').searchParams; pin = q.get('pin') || ''; fu = q.get('u') || ''; fm = q.get('m') || ''; fg = q.get('g') || ''; } catch {}
+    if (!checkPin(ip, pin)) { res.writeHead(403); return res.end('forbidden'); }
     try {
       const rows = KV ? await kvCmd(['LRANGE', LOG_KEY, 0, 199]) : [];
-      res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' });
-      return res.end(rows && rows.length ? fmtLog(rows) : '기록 없음 (Upstash 미사용이면 Render Logs 탭에서 확인)');
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      return res.end(rows && rows.length ? fmtLog(rows, { u: fu, m: fm, g: fg }, pin) : '기록 없음 (Upstash 미사용이면 Render Logs 탭에서 확인)');
     } catch (e) { res.writeHead(500); return res.end('error'); }
   }
   if ((req.url || '').startsWith('/api/game-score')) return gameApi(req, res);
@@ -79,33 +93,51 @@ function logEv(e, d) {
 }
 
 // ---------- /admin/log 를 읽기 쉽게 정리 ----------
-const GN = { snowman: '눈사람', tilehop: '타일홉', injection: '주사놓기', jumprope: '줄넘기' };
+const GN = { snowman: '눈사람', tilehop: '타일홉', injection: '주사놓기' };
 const MN = { recep: '접수하기', news: '소식보기', sit: '의자에 앉기', steth: '진료받기', shot: '주사맞기', snack: '간식먹기', cafe: '카페대기실', read: '책읽기', xray: '엑스레이', iv: '수액', rabbit: '토끼 먹이', squirrel: '다람쥐 먹이', hug: '동물 안기' };
-function fmtLog(rows) {
+const hx = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+// f = { u: 기기코드, m: 미션id, g: 게임id } 중 하나로 걸러서 보기
+function fmtLog(rows, f, pin) {
+  f = f || {};
+  const lk = (q, label) => '<a href="' + hx('?pin=' + encodeURIComponent(pin) + q) + '">' + hx(label) + '</a>';
   const ev = rows.map(r => { try { return JSON.parse(r); } catch { return null; } }).filter(Boolean).reverse();   // 오래된 것부터 처리
-  const open = new Map(), out = [], users = new Set();
+  const open = new Map(), out = [], users = new Set(), names = {};
   let joins = 0;
   const ms = t => Date.parse(String(t).replace(' ', 'T') + '+09:00');
   for (const e of ev) {
-    const who = (e.n || '?') + (e.u && e.u !== '-' ? ' (' + e.u + ')' : '');
+    const hasU = e.u && e.u !== '-';
+    if (hasU && e.n) names[e.u] = e.n;
+    const who = (hasU ? lk('&u=' + encodeURIComponent(e.u), e.n || '?') + ' (' + hx(e.u) + ')' : hx(e.n || '?'));
     let msg;
     if (e.e === '접속') {
-      joins++; if (e.u && e.u !== '-') users.add(e.u); open.set(e.id + '|' + e.u, ms(e.t));
-      msg = '🟢 들어옴  ' + who + '  · 현재 ' + e.인원 + '명';
+      joins++; if (hasU) users.add(e.u); open.set(e.id + '|' + e.u, ms(e.t));
+      msg = '🟢 들어옴  ' + who + '  · 현재 ' + hx(e.인원) + '명';
     } else if (e.e === '퇴장') {
       const k = e.id + '|' + e.u, s = open.get(k); let d = '';
       if (s != null) { const m = Math.round((ms(e.t) - s) / 60000); d = '  · ' + (m < 1 ? '1분 미만' : m + '분') + ' 머묾'; open.delete(k); }
       msg = '⚪ 나감    ' + who + d;
-    } else if (e.e === '미션') msg = '⭐ 미션    ' + who + '  · ' + (MN[e.m] || e.m);
-    else if (e.e === '게임시작') msg = '▶️ 게임시작 ' + who + '  · ' + (GN[e.g] || e.g);
-    else if (e.e === '게임') msg = '🎮 게임끝  ' + who + '  · ' + (GN[e.g] || e.g) + ' ' + e.s + '점';
-    else msg = '•  ' + e.e + '  ' + JSON.stringify(e);
-    out.push({ day: e.t.slice(5, 10), text: e.t.slice(11, 16) + '  ' + msg });
+    } else if (e.e === '미션') msg = '⭐ 미션    ' + who + '  · ' + lk('&m=' + encodeURIComponent(e.m), MN[e.m] || e.m);
+    else if (e.e === '게임시작') msg = '▶️ 게임시작 ' + who + '  · ' + lk('&g=' + encodeURIComponent(e.g), GN[e.g] || e.g);
+    else if (e.e === '게임') msg = '🎮 게임끝  ' + who + '  · ' + lk('&g=' + encodeURIComponent(e.g), GN[e.g] || e.g) + ' ' + hx(e.s) + '점';
+    else msg = '•  ' + hx(e.e) + '  ' + hx(JSON.stringify(e));
+    out.push({ day: e.t.slice(5, 10), html: hx(e.t.slice(11, 16)) + '  ' + msg, u: e.u, m: e.m, g: e.g });
   }
-  const lines = ['최근 ' + ev.length + '건 · 접속 ' + joins + '회 · 서로 다른 기기 ' + users.size + '대 (최신이 위)', ''];
+  const keep = o => (!f.u || o.u === f.u) && (!f.m || o.m === f.m) && (!f.g || o.g === f.g);
+  const shown = out.filter(keep).reverse();
+  const lines = [];
+  lines.push('<a href="' + hx('/admin/stats?pin=' + encodeURIComponent(pin)) + '">📊 통계 대시보드 보기</a>');
+  lines.push('최근 ' + ev.length + '건 · 접속 ' + joins + '회 · 서로 다른 기기 ' + users.size + '대 (최신이 위)');
+  if (f.u || f.m || f.g) {
+    const what = f.u ? '👤 ' + (names[f.u] || '') + ' (' + f.u + ')' : f.m ? '⭐ ' + (MN[f.m] || f.m) : '🎮 ' + (GN[f.g] || f.g);
+    lines.push('<b>' + hx(what) + '</b> 기록만 보는 중 · ' + shown.length + '건 · ' + lk('', '← 전체 보기'));
+  }
+  lines.push('');
   let day = '';
-  for (const o of out.reverse()) { if (o.day !== day) { day = o.day; lines.push('── ' + day + ' ──'); } lines.push(o.text); }
-  return lines.join('\n');
+  for (const o of shown) { if (o.day !== day) { day = o.day; lines.push('── ' + hx(day) + ' ──'); } lines.push(o.html); }
+  if (!shown.length) lines.push('해당하는 기록이 없어요');
+  return '<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>접속 기록</title>'
+    + '<style>:root{color-scheme:light dark}body{font:15px/1.9 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;padding:14px;max-width:780px;margin:0 auto;white-space:pre-wrap;word-break:break-all}a{color:#d6336c;text-decoration:none}a:hover{text-decoration:underline}</style></head><body>'
+    + lines.join('\n') + '</body></html>';
 }
 
 // ---------- 선생님 이름표 (모든 접속자에게 공유) ----------
@@ -217,7 +249,7 @@ setInterval(() => { if (wss.clients.size) broadcastLb(); }, 5000);
 
 // ---------- 게임 점수 (눈사람 게임 등) ----------
 // 새 게임은 여기에 한 줄 추가하면 켜기/끄기도 자동 지원. cool: 같은 사람이 다시 제출할 수 있는 최소 간격(초)
-const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 }, jumprope: { min: 0, max: 1200, cool: 60 } };
+const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 } };
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 function gameApi(req, res) {
   if (req.method === 'GET') {
@@ -241,10 +273,111 @@ function gameApi(req, res) {
     if (Date.now() - s.last < G.cool * 1000) return jsonRes(res, 429, { error: 'too fast' });
     s.last = Date.now(); s.plays++;
     if (s.best === null || sc > s.best) { s.best = sc; s.t = Date.now(); }
-    saveScores(); logEv('게임', { u: uidOf(m.cid), n: r.n, g: m.game, s: sc });
+    saveScores(); logEv('게임', { u: uidOf(m.cid), n: r.n, g: m.game, s: sc }); stEv('gend'); stDay('ge:' + m.game); stDay('gsc:' + m.game, sc);
     jsonRes(res, 200, { ok: 1, best: s.best });
   });
   req.on('error', () => {});
+}
+
+// ---------- 통계 (5분·시간·일·주·월 집계를 Upstash 에 누적) ----------
+// 접속/미션/게임이 일어날 때마다 메모리에 카운트만 올리고, 1분에 한 번 묶어서 저장해요 (Upstash 명령 수 절약).
+const ST_DAY = 'dalkids:st:day', ST_DOW = 'dalkids:st:dow', ST_HLL = 'dalkids:st:u:';
+const stT = dk => 'dalkids:st:t:' + dk;                         // 하루치 시간별·5분별 (35일 뒤 자동 삭제)
+const pad2 = n => String(n).padStart(2, '0');
+function kp(t) {                                                // 한국 시간 기준 날짜 조각
+  const d = new Date((t || Date.now()) + 9 * 3600e3), mon = new Date(d.getTime() - ((d.getUTCDay() + 6) % 7) * 86400e3);
+  const ds = x => x.getUTCFullYear() + '-' + pad2(x.getUTCMonth() + 1) + '-' + pad2(x.getUTCDate());
+  const h = pad2(d.getUTCHours());
+  return { day: ds(d), dk: ds(d).replace(/-/g, ''), mon: ds(mon), mo: ds(d).slice(0, 7), h, m5: h + pad2(Math.floor(d.getUTCMinutes() / 5) * 5), dow: (d.getUTCDay() + 6) % 7 };
+}
+const stPend = new Map(), stHll = new Map(), stPeak = new Map(), stSeen = new Set();
+function stInc(hash, f, n) { let m = stPend.get(hash); if (!m) stPend.set(hash, m = new Map()); m.set(f, (m.get(f) || 0) + n); }
+function stEv(metric, n = 1) {
+  if (!KV) return; const p = kp();
+  stInc(ST_DAY, p.day + '|' + metric, n); stInc(stT(p.dk), 'h' + p.h + '|' + metric, n); stInc(stT(p.dk), 'm' + p.m5 + '|' + metric, n);
+  if (metric === 'join') stInc(ST_DOW, p.dow + '-' + p.h, 1);
+}
+const stDay = (f, n = 1) => { if (KV) stInc(ST_DAY, kp().day + '|' + f, n); };
+function stUniq(uid) {                                          // 방문자 수(중복 없이): 하루·주·월·전체
+  if (!KV) return; const p = kp(); if (stSeen.size > 5000) stSeen.clear();
+  for (const k of ['d:' + p.day, 'w:' + p.mon, 'm:' + p.mo, 'all']) {
+    const s = k + '|' + uid; if (stSeen.has(s)) continue; stSeen.add(s);
+    let set = stHll.get(ST_HLL + k); if (!set) stHll.set(ST_HLL + k, set = new Set()); set.add(uid);
+  }
+}
+function stPeakNow() {                                          // 동시 접속 최대
+  if (!KV) return; const n = [...players.values()].filter(x => x.seen).length, p = kp();
+  for (const [h, f] of [[ST_DAY, p.day + '|peak'], [stT(p.dk), 'h' + p.h + '|peak'], [stT(p.dk), 'm' + p.m5 + '|peak']]) { const k = h + '\n' + f; if ((stPeak.get(k) || 0) < n) stPeak.set(k, n); }
+}
+const PEAK_LUA = "local c=tonumber(redis.call('HGET',KEYS[1],ARGV[1]) or '0') if c<tonumber(ARGV[2]) then redis.call('HSET',KEYS[1],ARGV[1],ARGV[2]) end return 1";
+async function kvPipe(cmds) {
+  const r = await fetch(UP_URL + '/pipeline', { method: 'POST', headers: { Authorization: 'Bearer ' + UP_TOK, 'Content-Type': 'application/json' }, body: JSON.stringify(cmds), signal: AbortSignal.timeout(10000) });
+  const j = await r.json(); if (!r.ok || !Array.isArray(j)) throw new Error('pipeline HTTP ' + r.status);
+  return j;
+}
+let stBusy = false;
+async function stFlush() {
+  if (!KV || stBusy || !(stPend.size || stHll.size || stPeak.size)) return;
+  stBusy = true;
+  const pend = new Map(stPend), hll = new Map(stHll), peak = new Map(stPeak);
+  stPend.clear(); stHll.clear(); stPeak.clear();
+  try {
+    const cmds = [];
+    for (const [h, m] of pend) { for (const [f, n] of m) cmds.push(['HINCRBY', h, f, n]); if (h.startsWith('dalkids:st:t:')) cmds.push(['EXPIRE', h, 3024000]); }
+    for (const [k, set] of hll) cmds.push(['PFADD', k, ...set]);
+    for (const [k, v] of peak) { const [h, f] = k.split('\n'); cmds.push(['EVAL', PEAK_LUA, 1, h, f, v]); }
+    const res = await kvPipe(cmds), bad = res.find(x => x.error);
+    if (bad) console.error('통계 저장 일부 오류:', bad.error);
+  } catch (e) {                                                 // 통신이 실패하면 다음 번에 다시 시도
+    console.error('통계 저장 실패:', e.message);
+    for (const [h, m] of pend) for (const [f, n] of m) stInc(h, f, n);
+    for (const [k, set] of hll) { let t = stHll.get(k); if (!t) stHll.set(k, t = new Set()); set.forEach(x => t.add(x)); }
+    for (const [k, v] of peak) if ((stPeak.get(k) || 0) < v) stPeak.set(k, v);
+  }
+  stBusy = false;
+}
+setInterval(stFlush, 60000);
+
+const h2o = a => { const o = {}; if (Array.isArray(a)) for (let i = 0; i + 1 < a.length; i += 2) o[a[i]] = +a[i + 1]; else if (a && typeof a === 'object') for (const k in a) o[k] = +a[k]; return o; };
+const ST_M = ['join', 'leave', 'new', 'mission', 'gstart', 'gend', 'dur'];
+const stEmpty = () => ({ join: 0, leave: 0, new: 0, mission: 0, gstart: 0, gend: 0, dur: 0, peak: 0 });
+const stAdd = (a, b) => { for (const k of ST_M) a[k] += b[k]; a.peak = Math.max(a.peak, b.peak); return a; };
+let stCache = null, stCacheT = 0;
+async function statsData() {
+  if (stCache && Date.now() - stCacheT < 30000) return stCache;
+  await stFlush();
+  const now = Date.now(), p0 = kp(now);
+  const days = Array.from({ length: 30 }, (_, i) => kp(now - (29 - i) * 86400e3).day);
+  const weeks = Array.from({ length: 12 }, (_, i) => kp(now - (11 - i) * 7 * 86400e3).mon);
+  const months = []; { let y = +p0.mo.slice(0, 4), m = +p0.mo.slice(5); for (let i = 0; i < 12; i++) { months.unshift(y + '-' + pad2(m)); if (--m === 0) { m = 12; y--; } } }
+  const tdays = [0, 1, 2].map(i => kp(now - i * 86400e3).dk);
+  const cmds = [['HGETALL', ST_DAY], ['HGETALL', ST_DOW], ...tdays.map(d => ['HGETALL', stT(d)]),
+    ...days.map(d => ['PFCOUNT', ST_HLL + 'd:' + d]), ...weeks.map(w => ['PFCOUNT', ST_HLL + 'w:' + w]), ...months.map(m => ['PFCOUNT', ST_HLL + 'm:' + m]), ['PFCOUNT', ST_HLL + 'all']];
+  const r = (await kvPipe(cmds)).map(x => { if (x.error) throw new Error(x.error); return x.result; });
+  const dayH = h2o(r[0]), dowH = h2o(r[1]), tH = tdays.map((_, i) => h2o(r[2 + i]));
+  let o = 5; const uD = r.slice(o, o + 30); o += 30; const uW = r.slice(o, o + 12); o += 12; const uM = r.slice(o, o + 12); o += 12; const uAll = r[o];
+  const D = {}, cum = stEmpty(), missions = {}, games = {};
+  for (const k in dayH) {
+    const [d, f] = k.split('|'), v = dayH[k], e = D[d] || (D[d] = stEmpty());
+    if (ST_M.includes(f)) { e[f] += v; cum[f] += v; }
+    else if (f === 'peak') { e.peak = Math.max(e.peak, v); cum.peak = Math.max(cum.peak, v); }
+    else if (f.startsWith('ms:')) missions[f.slice(3)] = (missions[f.slice(3)] || 0) + v;
+    else { const [t, g] = f.split(':'); if (g && (t === 'gs' || t === 'ge' || t === 'gsc')) { const x = games[g] || (games[g] = { start: 0, end: 0, score: 0 }); x[t === 'gs' ? 'start' : t === 'ge' ? 'end' : 'score'] += v; } }
+  }
+  const weekOf = d => kp(Date.parse(d + 'T12:00:00+09:00')).mon;
+  const dayRows = days.map((d, i) => ({ t: d, ...(D[d] || stEmpty()), uniq: uD[i] }));
+  const weekRows = weeks.map((w, i) => { const a = stEmpty(); for (const d in D) if (weekOf(d) === w) stAdd(a, D[d]); return { t: w, ...a, uniq: uW[i] }; });
+  const monthRows = months.map((m, i) => { const a = stEmpty(); for (const d in D) if (d.slice(0, 7) === m) stAdd(a, D[d]); return { t: m, ...a, uniq: uM[i] }; });
+  const row = (q, hh, label, ix) => { const x = { t: label }; for (const f of [...ST_M, 'peak']) x[f] = ix >= 0 ? (tH[ix][hh + '|' + f] || 0) : 0; return x; };
+  const hourRows = [], minRows = [];
+  for (let i = 71; i >= 0; i--) { const q = kp(now - i * 3600e3); hourRows.push(row(q, 'h' + q.h, q.day + ' ' + q.h + ':00', tdays.indexOf(q.dk))); }
+  for (let i = 287; i >= 0; i--) { const q = kp(now - i * 300e3); minRows.push(row(q, 'm' + q.m5, q.day + ' ' + q.m5.slice(0, 2) + ':' + q.m5.slice(2), tdays.indexOf(q.dk))); }
+  const dow = Array.from({ length: 7 }, (_, d) => Array.from({ length: 24 }, (_, h) => dowH[d + '-' + pad2(h)] || 0));
+  const first = Object.keys(D).sort()[0] || null;
+  stCache = { now, since: first, live: { online: [...players.values()].filter(x => x.seen).length, names: [...players.values()].filter(x => x.seen).map(x => x.n).slice(0, 30) },
+    cum: { ...cum, uniq: uAll }, days: dayRows, weeks: weekRows, months: monthRows, hours: hourRows, mins: minRows, dow, missions, games };
+  stCacheT = Date.now();
+  return stCache;
 }
 
 // ---------- 멀티플레이 ----------
@@ -287,15 +420,15 @@ wss.on('connection', (ws, req) => {
     if (m.t === 'u') {
       Object.assign(me, clean(m)); me.seen = true;
       if (typeof m.n === 'string') { const nn = m.n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24); if (nn) { me.n = nn; if (ws.cid && scores[ws.cid]) scores[ws.cid].n = nn; } }
-      if (!ws.seenOnce) { ws.seenOnce = true; logEv('접속', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n, 인원: players.size }); scheduleLb(); }
+      if (!ws.seenOnce) { ws.seenOnce = true; ws.joinAt = Date.now(); stEv('join'); stPeakNow(); logEv('접속', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n, 인원: players.size }); scheduleLb(); }
       broadcast({ t: 'u', id, n: me.n, x: me.x, z: me.z, ry: me.ry, m: me.m, sy: me.sy, c: me.c }, ws);
     } else if (m.t === 'hi') {
-      if (typeof m.cid === 'string' && /^[A-Za-z0-9]{8,40}$/.test(m.cid)) { ws.cid = m.cid; recOf(m.cid, me.seen ? me.n : undefined); sendMs(ws); scheduleLb(); }
+      if (typeof m.cid === 'string' && /^[A-Za-z0-9]{8,40}$/.test(m.cid)) { ws.cid = m.cid; if (!Object.hasOwn(scores, m.cid)) stEv('new'); stUniq(uidOf(m.cid)); recOf(m.cid, me.seen ? me.n : undefined); sendMs(ws); scheduleLb(); }
     } else if (m.t === 'm') {
       if (ws.cid && typeof m.id === 'string') {
         const before = recOf(ws.cid).total;
         award(ws.cid, m.id, me.n);
-        if (recOf(ws.cid).total > before) logEv('미션', { u: uidOf(ws.cid), n: me.n, m: m.id });
+        if (recOf(ws.cid).total > before) { logEv('미션', { u: uidOf(ws.cid), n: me.n, m: m.id }); stEv('mission'); stDay('ms:' + m.id); }
         sendMs(ws); scheduleLb();
       }
     } else if (m.t === 'pin') {
@@ -316,7 +449,7 @@ wss.on('connection', (ws, req) => {
       broadcast({ t: 'games', g: m.g, on: m.on });
     } else if (m.t === 'g') {                          // 미니 게임 시작 기록 (로그용)
       if (typeof m.g === 'string' && Object.hasOwn(GAMES, m.g) && Date.now() - (ws.lastG || 0) > 2000) {
-        ws.lastG = Date.now(); logEv('게임시작', { u: ws.cid ? uidOf(ws.cid) : '-', n: me.n, g: m.g });
+        ws.lastG = Date.now(); logEv('게임시작', { u: ws.cid ? uidOf(ws.cid) : '-', n: me.n, g: m.g }); stEv('gstart'); stDay('gs:' + m.g);
       }
     } else if (m.t === 'rel') {
       for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a);
@@ -325,7 +458,7 @@ wss.on('connection', (ws, req) => {
       broadcast({ t: 's', id, s: m.s.slice(0, 60), ms: num(m.ms, 1500, 5000, 2600) }, ws);
     }
   });
-  ws.on('close', () => { if (me.seen) logEv('퇴장', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n }); for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a); players.delete(id); scheduleLb(); if (me.seen) broadcast({ t: 'bye', id }, ws); });
+  ws.on('close', () => { if (me.seen) { stEv('leave'); if (ws.joinAt) stEv('dur', Math.round((Date.now() - ws.joinAt) / 1000)); } if (me.seen) logEv('퇴장', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n }); for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a); players.delete(id); scheduleLb(); if (me.seen) broadcast({ t: 'bye', id }, ws); });
   ws.on('error', () => {});
 });
 setInterval(() => { for (const c of wss.clients) c.cnt = 0; }, 1000);
@@ -463,7 +596,7 @@ boot();
 let closing = false;
 async function shutdown() {
   if (closing) return; closing = true;
-  try { clearTimeout(scoreTimer); clearTimeout(staffTimer); clearTimeout(setTimer); if (setDirty) await writeSettings(); if (scoresDirty) await writeScores(); if (staffDirty) await writeStaff(); } catch {}
+  try { await stFlush(); clearTimeout(scoreTimer); clearTimeout(staffTimer); clearTimeout(setTimer); if (setDirty) await writeSettings(); if (scoresDirty) await writeScores(); if (staffDirty) await writeStaff(); } catch {}
   process.exit(0);
 }
 process.on('SIGTERM', shutdown);
