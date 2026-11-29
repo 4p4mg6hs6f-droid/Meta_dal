@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>달소아과 현황</title>
+<style>
+:root{--bg:#0a0f1f;--bg2:#121a33;--card:rgba(255,255,255,.055);--line:rgba(255,255,255,.1);--fg:#eef1ff;--mut:#98a2c8;--ac:#ff8fb1;--ok:#7ee0d0;--bad:#ff7a8a;color-scheme:dark}
+@media (prefers-color-scheme:light){:root{--bg:#f2f4fb;--bg2:#e7ebf8;--card:#ffffff;--line:rgba(20,30,70,.1);--fg:#1b2240;--mut:#68729a;--ok:#15a58f;--bad:#e0405a;color-scheme:light}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:var(--fg);min-height:100vh;padding:max(16px,env(safe-area-inset-top)) 16px 40px;background:radial-gradient(900px 500px at 8% -10%,rgba(255,143,177,.22),transparent 60%),radial-gradient(800px 500px at 100% 0%,rgba(126,224,208,.16),transparent 60%),var(--bg);background-attachment:fixed}
+.wrap{max-width:1080px;margin:0 auto}
+header{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0 18px}
+h1{margin:0;font-size:24px;letter-spacing:-.3px}
+h1 small{display:block;font-size:12.5px;font-weight:500;color:var(--mut);margin-top:3px}
+.live{display:inline-flex;align-items:center;gap:7px;padding:7px 13px;border-radius:999px;background:var(--card);border:1px solid var(--line);font-weight:700}
+.live i{width:9px;height:9px;border-radius:50%;background:var(--ok);box-shadow:0 0 0 0 var(--ok);animation:pl 1.8s infinite}
+@keyframes pl{70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+.acts{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn{border:1px solid var(--line);background:var(--card);color:var(--fg);padding:7px 13px;border-radius:999px;font:inherit;font-weight:600;cursor:pointer;text-decoration:none;display:inline-block}
+.btn:hover{border-color:var(--ac)}
+.names{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 16px}
+.names span{background:var(--card);border:1px solid var(--line);border-radius:999px;padding:2px 10px;font-size:12.5px;color:var(--mut)}
+.grid{display:grid;gap:12px}
+.kpis{grid-template-columns:repeat(auto-fit,minmax(230px,1fr));margin-bottom:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:15px 16px;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.kpi .kl{font-size:12.5px;color:var(--mut);font-weight:600}
+.kpi .kv{font-size:27px;font-weight:800;letter-spacing:-.6px;margin:2px 0 1px;font-variant-numeric:tabular-nums}
+.kpi .ks{font-size:12px;color:var(--mut);min-height:18px}
+.up{color:var(--ok)}.down{color:var(--bad)}
+.kpi svg{display:block;width:100%;height:28px;margin-top:6px}
+.sec{margin-bottom:14px}
+.sec h2{margin:0 0 3px;font-size:16px}
+.sec .sub{color:var(--mut);font-size:12.5px;margin-bottom:12px}
+.bar{display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;margin-bottom:10px}
+.seg{display:inline-flex;background:rgba(127,127,160,.14);border-radius:12px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{border:0;background:transparent;color:var(--mut);font:inherit;font-weight:700;padding:6px 13px;border-radius:9px;cursor:pointer}
+.seg button.on{background:var(--ac);color:#fff;box-shadow:0 2px 10px rgba(255,143,177,.35)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:transparent;color:var(--fg);font:inherit;font-size:13px;font-weight:600;padding:5px 12px;border-radius:999px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.chip b{width:9px;height:9px;border-radius:50%;display:inline-block}
+.chip.on{background:rgba(127,127,160,.2);border-color:currentColor}
+#cv{position:relative;width:100%}
+#cv svg{display:block;touch-action:pan-y}
+.gl{stroke:var(--line);stroke-width:1}
+.ax{fill:var(--mut);font-size:11px}
+#tip{position:absolute;pointer-events:none;background:rgba(14,18,38,.94);color:#fff;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:7px 11px;font-size:12.5px;line-height:1.5;white-space:nowrap;transform:translate(-50%,-100%);opacity:0;transition:opacity .12s;z-index:5}
+#tip b{font-size:15px}
+.sum{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.sum div{background:rgba(127,127,160,.12);border-radius:11px;padding:6px 12px;font-size:12.5px;color:var(--mut)}
+.sum b{color:var(--fg);font-size:15px;margin-left:5px}
+.two{grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr))}
+.heat{display:grid;grid-template-columns:18px repeat(24,minmax(0,1fr));gap:2px;font-size:10.5px;color:var(--mut)}
+.heat .c{aspect-ratio:1;border-radius:3px}
+.heat .hl{display:flex;align-items:center;justify-content:center}
+.heat .hh{text-align:center;height:14px}
+.row{display:grid;grid-template-columns:96px 1fr 46px;gap:10px;align-items:center;padding:5px 0;text-decoration:none;color:var(--fg)}
+.row:hover .rn{color:var(--ac)}
+.rn{font-weight:600;font-size:13px;white-space:nowrap}
+.rb{height:9px;background:rgba(127,127,160,.16);border-radius:6px;overflow:hidden}
+.rb i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--ac),#ffb86b)}
+.rv{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.games{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+.g{display:block;text-decoration:none;color:var(--fg)}
+.g:hover{border-color:var(--ac)}
+.g h3{margin:0 0 8px;font-size:15px}
+.g dl{margin:0;display:grid;grid-template-columns:1fr auto;gap:3px 10px;font-size:13px}
+.g dt{color:var(--mut)}.g dd{margin:0;font-weight:800;text-align:right;font-variant-numeric:tabular-nums}
+footer{color:var(--mut);font-size:12px;text-align:center;margin-top:22px;line-height:1.7}
+.msg{margin:80px auto;text-align:center;color:var(--mut);font-size:15px;line-height:1.8}
+@media (max-width:560px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.card{padding:13px}h1{font-size:21px}.kpi .kv{font-size:24px}.row{grid-template-columns:84px 1fr 40px}}
+</style></head><body><div class="wrap" id="app"><div class="msg">📊 불러오는 중…</div></div>
+<script>
+const PIN=new URLSearchParams(location.search).get('pin')||'';
+const MN={recep:'접수하기',news:'소식보기',sit:'의자에 앉기',steth:'진료받기',shot:'주사맞기',snack:'간식먹기',cafe:'카페대기실',read:'책읽기',xray:'엑스레이',iv:'수액',rabbit:'토끼 먹이',squirrel:'다람쥐 먹이',hug:'동물 안기'};
+const GN={snowman:'⛄ 눈사람 식사',tilehop:'🚶 타일 홉',injection:'💉 주사 놓기'};
+const METR=[['join','접속','#ff8fb1'],['uniq','방문자','#7ee0d0'],['new','신규 방문','#9aa6ff'],['mission','미션','#ffd166'],['gstart','게임 시작','#ff9f6e'],['gend','게임 완료','#b6e36b'],['peak','동시 접속 최대','#6ec8ff']];
+const GR=[['mins','5분','최근 24시간'],['hours','시간','최근 72시간'],['days','일','최근 30일'],['weeks','주','최근 12주'],['months','월','최근 12개월']];
+let D=null,gran='days',metric='join',mode='per';
+const esc=x=>String(x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const num=n=>n>=10000?(n/1000).toFixed(n>=100000?0:1)+'k':Math.round(n*10)/10===Math.round(n)?String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g,','):String(Math.round(n*10)/10);
+const dur=s=>{s=Math.round(s);if(!s)return '–';const m=Math.floor(s/60);return m?m+'분 '+(s%60)+'초':s+'초'};
+const logUrl=q=>'/admin/log?pin='+encodeURIComponent(PIN)+q;
+function msg(t){document.getElementById('app').innerHTML='<div class="msg">'+t+'</div>'}
+
+async function load(){
+  try{
+    const r=await fetch('/admin/stats.json?pin='+encodeURIComponent(PIN)+'&t='+Date.now(),{cache:'no-store'});
+    if(r.status===403)return msg('🔒 비밀번호가 맞지 않아요.<br>주소 끝이 <b>/admin/stats?pin=비밀번호</b> 모양인지 확인해 주세요.');
+    const j=await r.json();
+    if(j.error==='nokv')return msg('Upstash가 연결되어 있어야 통계가 쌓여요.');
+    if(j.error)return msg('통계를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    D=j;render();
+  }catch(e){msg('서버에 연결하지 못했어요.<br>Render 서버가 깨어나는 중일 수 있어요. 잠시 뒤 새로고침해 주세요.')}
+}
+
+function spark(a,color){
+  const mx=Math.max(1,...a),n=a.length,pts=a.map((v,i)=>(i/(n-1)*100).toFixed(1)+','+(26-v/mx*23).toFixed(1));
+  return '<svg viewBox="0 0 100 28" preserveAspectRatio="none"><polygon points="0,28 '+pts.join(' ')+' 100,28" fill="'+color+'" opacity=".16"/><polyline points="'+pts.join(' ')+'" fill="none" stroke="'+color+'" stroke-width="1.8" stroke-linejoin="round" vector-effect="non-scaling-stroke"/></svg>'
+}
+function delta(a,b){const x=a-b;return x===0?'어제와 같아요':'<span class="'+(x>0?'up':'down')+'">'+(x>0?'▲ ':'▼ ')+num(Math.abs(x))+'</span> 어제 대비'}
+
+function render(){
+  const d=D.days,t=d[d.length-1],y=d[d.length-2],c=D.cum,L=d.slice(-14);
+  const avg=c.leave?c.dur/c.leave:0,rate=c.gstart?Math.round(c.gend/c.gstart*100):0;
+  const K=[
+    ['오늘 접속',num(t.join)+'회',delta(t.join,y.join),spark(L.map(x=>x.join),'#ff8fb1')],
+    ['오늘 방문자',num(t.uniq)+'명',delta(t.uniq,y.uniq),spark(L.map(x=>x.uniq),'#7ee0d0')],
+    ['오늘 미션',num(t.mission)+'개',delta(t.mission,y.mission),spark(L.map(x=>x.mission),'#ffd166')],
+    ['오늘 동시 접속 최대',num(t.peak)+'명','지금 '+D.live.online+'명 접속 중',spark(L.map(x=>x.peak),'#6ec8ff')],
+    ['누적 방문자',num(c.uniq)+'명','신규 '+num(c.new)+'명 (집계 시작 이후)',''],
+    ['누적 접속',num(c.join)+'회','평균 머문 시간 '+dur(avg),''],
+    ['누적 미션',num(c.mission)+'개','방문당 '+(c.join?(c.mission/c.join).toFixed(1):'0')+'개',''],
+    ['게임 플레이',num(c.gstart)+'회','완료율 '+rate+'%','']
+  ];
+  document.getElementById('app').innerHTML=
+   '<header><h1>📊 달소아과 현황<small>'+new Date(D.now).toLocaleString('ko-KR',{timeZone:'Asia/Seoul',month:'long',day:'numeric',hour:'2-digit',minute:'2-digit'})+' 기준 · 1분마다 자동 갱신</small></h1>'
+  +'<div class="acts"><span class="live"><i></i>지금 '+D.live.online+'명 접속 중</span><a class="btn" href="'+logUrl('')+'">📋 접속 기록</a><button class="btn" onclick="load()">↻ 새로고침</button></div></header>'
+  +(D.live.names.length?'<div class="names">'+D.live.names.map(n=>'<span>'+esc(n)+'</span>').join('')+'</div>':'')
+  +'<div class="grid kpis">'+K.map(k=>'<div class="card kpi"><div class="kl">'+k[0]+'</div><div class="kv">'+k[1]+'</div><div class="ks">'+k[2]+'</div>'+k[3]+'</div>').join('')+'</div>'
+  +'<div class="card sec"><div class="bar"><div><h2>시간 흐름</h2><div class="sub" id="gsub"></div></div><div class="seg" id="gseg"></div></div>'
+  +'<div class="chips" id="chips"></div><div id="cv"><div id="tip"></div></div><div class="sum" id="sum"></div></div>'
+  +'<div class="grid two"><div class="card sec"><h2>언제 많이 올까요?</h2><div class="sub">요일 × 시간별 접속 (집계 시작 이후 누적)</div><div class="heat" id="heat"></div></div>'
+  +'<div class="card sec"><h2>인기 미션</h2><div class="sub">누를 때마다 한 사람이 한 번씩 · 누르면 그 기록만 보여요</div><div id="ms"></div></div></div>'
+  +'<h2 style="margin:6px 4px 10px;font-size:16px">미니 게임</h2><div class="grid games" id="games"></div>'
+  +'<footer>집계 시작 '+(D.since||'오늘')+' · 5분·시간별 기록은 35일, 일·주·월별은 계속 보관해요<br>방문자 수는 기기(브라우저) 기준이고, 같은 기기를 여러 아이가 쓰면 1명으로 세어져요</footer>';
+  controls();chart();heat();missions();games();
+}
+
+function controls(){
+  if(['mins','hours'].includes(gran)&&metric==='uniq')metric='join';
+  document.getElementById('gseg').innerHTML=GR.map(g=>'<button class="'+(g[0]===gran?'on':'')+'" onclick="setG(\''+g[0]+'\')">'+g[1]+'</button>').join('')
+    +'<button class="'+(mode==='cum'?'on':'')+'" onclick="setMode()" title="처음부터 지금까지 쌓인 합계">누적</button>';
+  document.getElementById('gsub').textContent=GR.find(g=>g[0]===gran)[2]+(mode==='cum'?' · 누적 보기':'');
+  document.getElementById('chips').innerHTML=METR.filter(m=>!(m[0]==='uniq'&&['mins','hours'].includes(gran))).map(m=>
+    '<button class="chip'+(m[0]===metric?' on':'')+'" style="'+(m[0]===metric?'color:'+m[2]:'')+'" onclick="setM(\''+m[0]+'\')"><b style="background:'+m[2]+'"></b>'+m[1]+'</button>').join('');
+}
+function setG(g){gran=g;controls();chart()}
+function setM(m){metric=m;controls();chart()}
+function setMode(){mode=mode==='cum'?'per':'cum';controls();chart()}
+
+function lab(r){
+  const t=r.t;
+  if(gran==='mins')return t.slice(11);
+  if(gran==='hours')return t.slice(11,13)==='00'?t.slice(5,10):(+t.slice(11,13))+'시';
+  if(gran==='days')return t.slice(5);
+  if(gran==='weeks')return t.slice(5)+'~';
+  return (+t.slice(5))+'월';
+}
+function niceMax(m){const raw=m/4,e=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/e;return Math.max(4,(f<=1?1:f<=2?2:f<=5?5:10)*e*4)}
+
+function chart(){
+  const rows=D[gran],cumOK=!['uniq','peak'].includes(metric),cum=mode==='cum'&&cumOK;
+  let v=rows.map(r=>r[metric]||0),base=0;
+  if(cum){const s=v.reduce((a,b)=>a+b,0);base=Math.max(0,(D.cum[metric]||0)-s);let a=base;v=v.map(x=>a+=x)}
+  const box=document.getElementById('cv'),W=Math.max(300,box.clientWidth),H=Math.round(Math.min(320,Math.max(230,W*.4)));
+  const Lm=40,Rm=10,Tm=12,Bm=26,iw=W-Lm-Rm,ih=H-Tm-Bm,n=v.length,mx=niceMax(Math.max(1,...v)),color=METR.find(m=>m[0]===metric)[2];
+  const X=i=>Lm+iw*(i+.5)/n,Y=x=>Tm+ih*(1-x/mx);
+  let s='<svg id="sv" viewBox="0 0 '+W+' '+H+'" width="'+W+'" height="'+H+'"><defs><linearGradient id="gd" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="'+color+'" stop-opacity=".6"/><stop offset="1" stop-color="'+color+'" stop-opacity=".05"/></linearGradient></defs>';
+  for(let k=0;k<=4;k++){const yy=Tm+ih*k/4;s+='<line class="gl" x1="'+Lm+'" x2="'+(W-Rm)+'" y1="'+yy+'" y2="'+yy+'"/><text class="ax" x="'+(Lm-7)+'" y="'+(yy+4)+'" text-anchor="end">'+num(mx*(1-k/4))+'</text>'}
+  if(!cum&&n<=72){
+    const bw=Math.max(2,iw/n*.66);
+    v.forEach((x,i)=>{const h=ih*x/mx;if(x>0)s+='<rect x="'+(X(i)-bw/2).toFixed(1)+'" y="'+(Tm+ih-h).toFixed(1)+'" width="'+bw.toFixed(1)+'" height="'+h.toFixed(1)+'" rx="'+Math.min(5,bw/2)+'" fill="url(#gd)" stroke="'+color+'" stroke-width="1"/>'});
+  }else{
+    const p=v.map((x,i)=>X(i).toFixed(1)+','+Y(x).toFixed(1)),dd='M'+p.join('L');
+    s+='<path d="'+dd+'L'+X(n-1)+','+(Tm+ih)+'L'+X(0)+','+(Tm+ih)+'Z" fill="url(#gd)"/><path d="'+dd+'" fill="none" stroke="'+color+'" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+  }
+  const step=Math.ceil(n/(W<520?5:9));
+  rows.forEach((r,i)=>{if((n-1-i)%step===0)s+='<text class="ax" x="'+X(i).toFixed(1)+'" y="'+(H-7)+'" text-anchor="middle">'+lab(r)+'</text>'});
+  s+='<g id="hl"></g></svg>';
+  const tip=document.getElementById('tip');box.innerHTML='';box.appendChild(tip);box.insertAdjacentHTML('afterbegin',s);
+  const sv=document.getElementById('sv'),hl=document.getElementById('hl');
+  const show=e=>{
+    const r=sv.getBoundingClientRect(),cx=(e.touches?e.touches[0].clientX:e.clientX)-r.left;
+    const i=Math.max(0,Math.min(n-1,Math.floor((cx-Lm)/iw*n)));
+    hl.innerHTML='<line x1="'+X(i)+'" x2="'+X(i)+'" y1="'+Tm+'" y2="'+(Tm+ih)+'" stroke="'+color+'" stroke-dasharray="3 3" opacity=".7"/><circle cx="'+X(i)+'" cy="'+Y(v[i])+'" r="4.5" fill="'+color+'" stroke="#fff" stroke-width="1.5"/>';
+    tip.innerHTML=esc(rows[i].t)+'<br><b>'+num(v[i])+'</b> '+METR.find(m=>m[0]===metric)[1]+(cum?'<br>이 구간 +'+num(rows[i][metric]||0):'');
+    tip.style.left=Math.max(60,Math.min(W-60,X(i)))+'px';tip.style.top=(Y(v[i])-10)+'px';tip.style.opacity=1;
+  };
+  sv.addEventListener('pointermove',show);sv.addEventListener('pointerdown',show);
+  sv.addEventListener('pointerleave',()=>{hl.innerHTML='';tip.style.opacity=0});
+  const tot=v.reduce((a,b)=>a+b,0),mxv=Math.max(...v),mi=v.indexOf(mxv),sm=document.getElementById('sum');
+  if(cum)sm.innerHTML='<div>지금까지 누적<b>'+num(v[n-1])+'</b></div><div>이 구간에서 늘어난 수<b>+'+num(v[n-1]-base)+'</b></div>';
+  else if(metric==='peak')sm.innerHTML='<div>가장 많았던 때<b>'+num(mxv)+'명</b> <span>'+esc(rows[mi].t)+'</span></div>';
+  else sm.innerHTML='<div>'+(metric==='uniq'?'기간별 방문자 합 (중복 포함)':'구간 합계')+'<b>'+num(tot)+'</b></div><div>평균<b>'+num(tot/n)+'</b></div><div>가장 많았던 때<b>'+num(mxv)+'</b> <span>'+esc(rows[mi].t)+'</span></div>';
+}
+
+function heat(){
+  const m=Math.max(1,...D.dow.flat()),dn=['월','화','수','목','금','토','일'];
+  let h='<div></div>';for(let i=0;i<24;i++)h+='<div class="hh">'+(i%3===0?i:'')+'</div>';
+  D.dow.forEach((row,d)=>{h+='<div class="hl">'+dn[d]+'</div>';row.forEach((v,i)=>{h+='<div class="c" title="'+dn[d]+' '+i+'시 · '+v+'회" style="background:'+(v?'rgba(255,143,177,'+(.14+.86*v/m).toFixed(2)+')':'rgba(127,127,160,.1)')+'"></div>'})});
+  document.getElementById('heat').innerHTML=h;
+}
+
+function missions(){
+  const ids=Object.keys(MN).concat(Object.keys(D.missions).filter(k=>!MN[k])),mx=Math.max(1,...ids.map(k=>D.missions[k]||0));
+  ids.sort((a,b)=>(D.missions[b]||0)-(D.missions[a]||0));
+  document.getElementById('ms').innerHTML=ids.map(k=>'<a class="row" href="'+logUrl('&m='+encodeURIComponent(k))+'"><span class="rn">'+esc(MN[k]||k)+'</span><span class="rb"><i style="width:'+((D.missions[k]||0)/mx*100)+'%"></i></span><span class="rv">'+num(D.missions[k]||0)+'</span></a>').join('');
+}
+
+function games(){
+  const ids=Object.keys(GN).concat(Object.keys(D.games).filter(k=>!GN[k]));
+  document.getElementById('games').innerHTML=ids.map(k=>{const g=D.games[k]||{start:0,end:0,score:0};
+    return '<a class="card g" href="'+logUrl('&g='+encodeURIComponent(k))+'"><h3>'+esc(GN[k]||k)+'</h3><dl><dt>시작</dt><dd>'+num(g.start)+'회</dd><dt>끝까지 완료</dt><dd>'+num(g.end)+'회</dd><dt>완료율</dt><dd>'+(g.start?Math.round(g.end/g.start*100)+'%':'–')+'</dd><dt>평균 점수</dt><dd>'+(g.end?num(g.score/g.end)+'점':'–')+'</dd></dl></a>'}).join('');
+}
+
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{if(D)chart()},150)});
+setInterval(()=>{if(!document.hidden)load()},60000);
+load();
+</script></body></html>
