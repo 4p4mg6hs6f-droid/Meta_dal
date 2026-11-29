@@ -73,7 +73,7 @@ footer{color:var(--mut);font-size:12px;text-align:center;margin-top:22px;line-he
 <script>
 const PIN=new URLSearchParams(location.search).get('pin')||'';
 const MN={recep:'접수하기',news:'소식보기',sit:'의자에 앉기',steth:'진료받기',shot:'주사맞기',snack:'간식먹기',cafe:'카페대기실',read:'책읽기',xray:'엑스레이',iv:'수액',rabbit:'토끼 먹이',squirrel:'다람쥐 먹이',hug:'동물 안기'};
-const GN={snowman:'⛄ 눈사람 식사',tilehop:'🚶 타일 홉',injection:'💉 주사 놓기'};
+const GN={snowman:'⛄ 눈사람 식사',tilehop:'🚶 타일 홉',injection:'💉 주사 놓기',jumprope:'🪢 줄넘기'};
 const METR=[['join','접속','#ff8fb1'],['uniq','방문자','#7ee0d0'],['new','신규 방문','#9aa6ff'],['mission','미션','#ffd166'],['gstart','게임 시작','#ff9f6e'],['gend','게임 완료','#b6e36b'],['peak','동시 접속 최대','#6ec8ff']];
 const GR=[['mins','5분','최근 24시간'],['hours','시간','최근 72시간'],['days','일','최근 30일'],['weeks','주','최근 12주'],['months','월','최근 12개월']];
 let D=null,gran='days',metric='join',mode='per';
@@ -123,9 +123,14 @@ function render(){
   +'<div class="grid two"><div class="card sec"><h2>언제 많이 올까요?</h2><div class="sub">요일 × 시간별 접속 (집계 시작 이후 누적)</div><div class="heat" id="heat"></div></div>'
   +'<div class="card sec"><h2>인기 미션</h2><div class="sub">누를 때마다 한 사람이 한 번씩 · 누르면 그 기록만 보여요</div><div id="ms"></div></div></div>'
   +'<h2 style="margin:6px 4px 10px;font-size:16px">미니 게임</h2><div class="grid games" id="games"></div>'
-  +'<footer>집계 시작 '+(D.since||'오늘')+' · 5분·시간별 기록은 35일, 일·주·월별은 계속 보관해요<br>방문자 수는 기기(브라우저) 기준이고, 같은 기기를 여러 아이가 쓰면 1명으로 세어져요</footer>';
+  +'<footer>'+diagLine()+'<br>집계 시작 '+(D.since||'오늘')+' · 5분·시간별 기록은 35일, 일·주·월별은 계속 보관해요<br>방문자 수는 기기(브라우저) 기준이고, 같은 기기를 여러 아이가 쓰면 1명으로 세어져요</footer>';
   controls();chart();heat();missions();games();
 }
+
+function ago(t){const s=Math.max(0,Math.round((D.now-t)/1000));return s<90?s+'초 전':Math.round(s/60)+'분 전'}
+function diagLine(){const g=D.diag||{};
+  if(g.err)return '<span class="down">⚠ 통계 저장 오류: '+esc(g.err)+' ('+ago(g.errAt)+')</span>';
+  return '저장 상태 정상'+(g.last?' · 마지막 저장 '+ago(g.last):' · 서버가 켜진 뒤 아직 저장한 변경이 없어요')+(g.pend?' · 저장 대기 '+g.pend+'건':'')}
 
 function controls(){
   if(['mins','hours'].includes(gran)&&metric==='uniq')metric='join';
