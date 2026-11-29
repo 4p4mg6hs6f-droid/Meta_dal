@@ -22,7 +22,7 @@ const server = http.createServer(async (req, res) => {
     try { pin = new URL(req.url, 'http://x').searchParams.get('pin') || ''; } catch {}
     if (!checkPin(ip, pin)) { res.writeHead(403); return res.end('forbidden'); }
     if ((req.url || '').startsWith('/admin/stats.json')) {
-      try { return jsonRes(res, 200, KV ? await statsData() : { error: 'nokv' }); }
+      try { return jsonRes(res, 200, KV ? { ...(await statsData()), diag: stDiag() } : { error: 'nokv' }); }
       catch (e) { console.error('통계 읽기 실패:', e.message); return jsonRes(res, 500, { error: 'fail' }); }
     }
     const f = [path.join(__dirname, 'stats.html'), path.join(PUB, 'stats.html')].find(x => fs.existsSync(x));
@@ -93,7 +93,7 @@ function logEv(e, d) {
 }
 
 // ---------- /admin/log 를 읽기 쉽게 정리 ----------
-const GN = { snowman: '눈사람', tilehop: '타일홉', injection: '주사놓기' };
+const GN = { snowman: '눈사람', tilehop: '타일홉', injection: '주사놓기', jumprope: '줄넘기' };
 const MN = { recep: '접수하기', news: '소식보기', sit: '의자에 앉기', steth: '진료받기', shot: '주사맞기', snack: '간식먹기', cafe: '카페대기실', read: '책읽기', xray: '엑스레이', iv: '수액', rabbit: '토끼 먹이', squirrel: '다람쥐 먹이', hug: '동물 안기' };
 const hx = x => String(x).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // f = { u: 기기코드, m: 미션id, g: 게임id } 중 하나로 걸러서 보기
@@ -249,7 +249,7 @@ setInterval(() => { if (wss.clients.size) broadcastLb(); }, 5000);
 
 // ---------- 게임 점수 (눈사람 게임 등) ----------
 // 새 게임은 여기에 한 줄 추가하면 켜기/끄기도 자동 지원. cool: 같은 사람이 다시 제출할 수 있는 최소 간격(초)
-const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 } };
+const GAMES = { snowman: { min: -500, max: 5000, cool: 240 }, tilehop: { min: 0, max: 5000, cool: 60 }, injection: { min: 0, max: 300, cool: 60 }, jumprope: { min: 0, max: 1200, cool: 60 } };
 const jsonRes = (res, code, o) => { res.writeHead(code, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' }); res.end(JSON.stringify(o)); };
 function gameApi(req, res) {
   if (req.method === 'GET') {
@@ -316,6 +316,8 @@ async function kvPipe(cmds) {
   return j;
 }
 let stBusy = false;
+const stInfo = { last: 0, sent: 0, err: '', errAt: 0 };
+const stDiag = () => { let pend = 0; for (const m of stPend.values()) pend += m.size; return { last: stInfo.last, sent: stInfo.sent, err: stInfo.err, errAt: stInfo.errAt, pend }; };
 async function stFlush() {
   if (!KV || stBusy || !(stPend.size || stHll.size || stPeak.size)) return;
   stBusy = true;
@@ -327,9 +329,10 @@ async function stFlush() {
     for (const [k, set] of hll) cmds.push(['PFADD', k, ...set]);
     for (const [k, v] of peak) { const [h, f] = k.split('\n'); cmds.push(['EVAL', PEAK_LUA, 1, h, f, v]); }
     const res = await kvPipe(cmds), bad = res.find(x => x.error);
-    if (bad) console.error('통계 저장 일부 오류:', bad.error);
+    if (bad) { stInfo.err = String(bad.error); stInfo.errAt = Date.now(); console.error('통계 저장 일부 오류:', bad.error); } else stInfo.err = '';
+    stInfo.last = Date.now(); stInfo.sent += cmds.length;
   } catch (e) {                                                 // 통신이 실패하면 다음 번에 다시 시도
-    console.error('통계 저장 실패:', e.message);
+    console.error('통계 저장 실패:', e.message); stInfo.err = String(e.message); stInfo.errAt = Date.now();
     for (const [h, m] of pend) for (const [f, n] of m) stInc(h, f, n);
     for (const [k, set] of hll) { let t = stHll.get(k); if (!t) stHll.set(k, t = new Set()); set.forEach(x => t.add(x)); }
     for (const [k, v] of peak) if ((stPeak.get(k) || 0) < v) stPeak.set(k, v);
