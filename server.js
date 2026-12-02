@@ -15,6 +15,26 @@ const MIME = {
   '.json': 'application/json; charset=utf-8', '.ico': 'image/x-icon'
 };
 
+// ---------- 닉네임 필터 / 말풍선 허용 문구 ----------
+// 아이들이 쓰는 서비스라서 욕설·전화번호가 들어간 이름은 서버에서도 막습니다. (public/index.html 의 BADW 와 같은 목록)
+const BADW = ['시발', '씨발', '씹', 'ㅅㅂ', 'ㅆㅂ', '병신', 'ㅂㅅ', '개새', '새끼', '좆', 'ㅈㄴ', '지랄', 'ㅈㄹ', '느금', '니미', '섹스', '야동', '자지', '보지', '걸레', '창녀', 'fuck', 'shit', 'bitch', 'sex', 'porn', 'dick', 'pussy', 'nigg'];
+const badName = s => {
+  const raw = String(s), t = raw.toLowerCase().replace(/[\s._\-~!@#$%^&*()+=\[\]{}|\\:;"'<>,?\/0-9]/g, '');
+  return BADW.some(w => t.includes(w)) || /\d{7,}/.test(raw.replace(/[\s-]/g, ''));
+};
+const safeN = n => badName(n) ? '친구' : n;
+// 말풍선은 앱이 정해 둔 문구만 다른 사람에게 전달합니다 (조작된 클라이언트가 임의 글을 보내는 것을 막음)
+const normS = s => String(s).replace(/[\uFE0F\u200D\s]/g, '');
+const SAY = new Set([
+  '안녕하세요~! 👋', '폭신폭신~ 😌', '후~ 두근두근', '으앗... 따끔! 😣', '책을 펼쳐볼까~ 📖',
+  '옛날 옛적, 하늘에 작은 달님이 살았어요 🌙', '달님은 아픈 친구들을 따뜻하게 안아 주었어요', '그래서 아이들은 금방 씩씩해졌답니다 ⭐', '재미있다! 또 읽고 싶어요 📚',
+  '침대에 누워볼까~ 🛏️', '수액이 똑똑 들어가요 💧', '편안하다~ 😌', '수액 끝! 다 나았어요 🌟', '아늑하다~ ☕',
+  '우와, 간식이다! 🍪', '냠냠~ 맛있다 😋', '안녕! 👋', '감사합니다 🙇', '야호! 🎉', '짝짝짝짝! 👏',
+  '도토리를 주워 볼까~ 🌰', '풀을 뽑아 볼까~ 🌿', '꼭 안았어요 💕', '토끼야, 풀 먹어~ 🌿', '다람쥐야, 도토리 먹어~ 🌰',
+  '병원엔 풀을 못 가져가요! 떨어뜨렸어요 🌿', '병원엔 도토리를 못 가져가요! 떨어뜨렸어요 🌰',
+  '바람이 시원해~ 🍃', '산책하고 싶다~ 🚶', '조금 더 쉬었다 갈래~ 😌', '줄넘기 줄이다! 🪢', '다음에 할게요~ 👋', '다음에 갈게~ 👋', '이 게임은 지금 쉬는 중이에요 💤'
+].concat(['도토리는 내려놓고 ', '풀은 내려놓고 ', ''].flatMap(a => ['풀을 뽑았어요 🌿 토끼에게 가 볼까?', '도토리를 주웠어요 🌰 다람쥐에게 가 볼까?'].map(b => a + b))).map(normS));
+
 const server = http.createServer(async (req, res) => {
   if ((req.url || '').startsWith('/admin/stats')) {          // 통계 대시보드 (STAFF_PIN 필요)
     const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
@@ -236,7 +256,7 @@ let lbTimer = null;
 function scheduleLb() { if (lbTimer) return; lbTimer = setTimeout(() => { lbTimer = null; broadcastLb(); }, 600); }
 function broadcastLb() {
   const top = Object.entries(scores).filter(([, r]) => r.total > 0)
-    .sort((a, b) => b[1].total - a[1].total || a[1].t - b[1].t).slice(0, 10).map(([c, r]) => [uidOf(c), r.n, r.total]);
+    .sort((a, b) => b[1].total - a[1].total || a[1].t - b[1].t).slice(0, 10).map(([c, r]) => [uidOf(c), safeN(r.n), r.total]);
   const on = [];
   for (const c of wss.clients) {
     const p = c.pid && players.get(c.pid);
@@ -257,7 +277,7 @@ function gameApi(req, res) {
     const game = q.get('game'), cid = q.get('cid') || '';
     if (!GAMES[game]) return jsonRes(res, 400, { error: 'game' });
     const all = Object.entries(scores).filter(([, r]) => r.g && r.g[game] && r.g[game].best !== null)
-      .map(([c, r]) => [c, r.g[game].best, r.n, r.g[game].t]).sort((a, b) => b[1] - a[1] || a[3] - b[3]);
+      .map(([c, r]) => [c, r.g[game].best, safeN(r.n), r.g[game].t]).sort((a, b) => b[1] - a[1] || a[3] - b[3]);
     const i = all.findIndex(a => a[0] === cid);
     return jsonRes(res, 200, { top: all.slice(0, 10).map(a => ({ name: a[2], score: a[1] })), best: i >= 0 ? all[i][1] : null, rank: i >= 0 ? i + 1 : null });
   }
@@ -409,7 +429,7 @@ function broadcast(obj, except) {
 
 wss.on('connection', (ws, req) => {
   ws.ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
-  if (players.size >= MAX_PLAYERS) { ws.close(1013, 'full'); return; }
+  if (players.size >= MAX_PLAYERS) { ws.close(1013, 'full'); return; }    // 1013: 클라이언트가 "병원이 꽉 찼어요" 안내를 띄움
   const id = nextId++;
   ws.pid = id; ws.alive = true; ws.seen = false; ws.cnt = 0; ws.lastSay = 0;
   const me = { id, n: '친구' + id, x: 0.2, z: 4, ry: Math.PI, m: 'idle', sy: 0.07, c: { g: 'f', h: 'none', o: 'basic' }, hd: '', hg: -1 };
@@ -422,7 +442,7 @@ wss.on('connection', (ws, req) => {
     let m; try { m = JSON.parse(raw.toString()); } catch { return; }
     if (m.t === 'u') {
       Object.assign(me, clean(m)); me.seen = true;
-      if (typeof m.n === 'string') { const nn = m.n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24); if (nn) { me.n = nn; if (ws.cid && scores[ws.cid]) scores[ws.cid].n = nn; } }
+      if (typeof m.n === 'string') { const nn = m.n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24); if (nn && !badName(nn)) { me.n = nn; if (ws.cid && scores[ws.cid]) scores[ws.cid].n = nn; } }
       if (!ws.seenOnce) { ws.seenOnce = true; ws.joinAt = Date.now(); stEv('join'); stPeakNow(); logEv('접속', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n, 인원: players.size }); scheduleLb(); }
       broadcast({ t: 'u', id, n: me.n, x: me.x, z: me.z, ry: me.ry, m: me.m, sy: me.sy, c: me.c }, ws);
     } else if (m.t === 'hi') {
@@ -458,6 +478,7 @@ wss.on('connection', (ws, req) => {
       for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a);
     } else if (m.t === 's' && typeof m.s === 'string') {
       const now = Date.now(); if (now - ws.lastSay < 300) return; ws.lastSay = now;
+      if (!SAY.has(normS(m.s))) return;                // 앱이 정한 문구가 아니면 전달하지 않음
       broadcast({ t: 's', id, s: m.s.slice(0, 60), ms: num(m.ms, 1500, 5000, 2600) }, ws);
     }
   });
