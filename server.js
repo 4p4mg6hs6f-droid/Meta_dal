@@ -427,6 +427,28 @@ function broadcast(obj, except) {
   for (const c of wss.clients) if (c !== except && c.readyState === 1 && c.pid) c.send(s);
 }
 
+// ---------- 자동 아바타 '달이' ----------
+// 접속자 중 한 명(번호가 가장 작은 사람)의 브라우저가 달이를 움직이고(npcDriver), 서버는 그 위치를 모두에게 전달해요.
+// 달이는 players 에 넣지 않아서 접속 인원·통계·점수·로그에 전혀 잡히지 않아요. 동물들만 달이를 사람처럼 알아봐요.
+const NPC_ID = 1e9, NPC_NAME = '달이';
+const npc = { id: NPC_ID, n: NPC_NAME, x: 0, z: 0, ry: 0, m: 'idle', sy: 0.07, c: { g: 'm', h: 'cat', o: 'rain' }, hd: '', hg: -1, seen: true, on: false, t: 0 };
+let npcDriver = 0;
+const npcPub = () => ({ x: npc.x, z: npc.z, ry: npc.ry, m: npc.m, sy: npc.sy, c: npc.c });
+const byId = id => id === NPC_ID ? (npc.on ? npc : null) : players.get(id);
+function npcSetDriver(nid) {
+  const old = npcDriver; npcDriver = nid; npc.t = Date.now();
+  for (const c of wss.clients) {
+    if (old && c.pid === old) send(c, { t: 'npcd', on: false });
+    if (nid && c.pid === nid) send(c, { t: 'npcd', on: true, npc: npc.on ? npcPub() : null });
+  }
+}
+function npcElect(exclude) {
+  const ids = [...players.values()].filter(p => p.seen && p.id !== exclude).map(p => p.id).sort((a, b) => a - b);
+  const nid = ids[0] || 0;
+  if (nid !== npcDriver) npcSetDriver(nid);
+}
+setInterval(() => { if (npcDriver && Date.now() - npc.t > 8000) npcElect(npcDriver); }, 3000);   // 운전자가 멈추면(탭이 가려짐 등) 다음 사람에게 넘김
+
 wss.on('connection', (ws, req) => {
   ws.ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || '').split(',')[0].trim();
   if (players.size >= MAX_PLAYERS) { ws.close(1013, 'full'); return; }    // 1013: 클라이언트가 "병원이 꽉 찼어요" 안내를 띄움
@@ -434,7 +456,7 @@ wss.on('connection', (ws, req) => {
   ws.pid = id; ws.alive = true; ws.seen = false; ws.cnt = 0; ws.lastSay = 0;
   const me = { id, n: '친구' + id, x: 0.2, z: 4, ry: Math.PI, m: 'idle', sy: 0.07, c: { g: 'f', h: 'none', o: 'basic' }, hd: '', hg: -1 };
   players.set(id, me);
-  send(ws, { t: 'hello', id, players: [...players.values()].filter(p => p.id !== id && p.seen), staff, view: settings.view, games: settings.games });
+  send(ws, { t: 'hello', id, players: [...players.values()].filter(p => p.id !== id && p.seen), npc: npc.on && npcDriver ? npcPub() : null, staff, view: settings.view, games: settings.games });
 
   ws.on('pong', () => { ws.alive = true; });
   ws.on('message', raw => {
@@ -442,6 +464,7 @@ wss.on('connection', (ws, req) => {
     let m; try { m = JSON.parse(raw.toString()); } catch { return; }
     if (m.t === 'u') {
       Object.assign(me, clean(m)); me.seen = true;
+      if (!npcDriver) npcElect(0);
       if (typeof m.n === 'string') { const nn = m.n.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24); if (nn && !badName(nn)) { me.n = nn; if (ws.cid && scores[ws.cid]) scores[ws.cid].n = nn; } }
       if (!ws.seenOnce) { ws.seenOnce = true; ws.joinAt = Date.now(); stEv('join'); stPeakNow(); logEv('접속', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n, 인원: players.size }); scheduleLb(); }
       broadcast({ t: 'u', id, n: me.n, x: me.x, z: me.z, ry: me.ry, m: me.m, sy: me.sy, c: me.c }, ws);
@@ -454,6 +477,10 @@ wss.on('connection', (ws, req) => {
         if (recOf(ws.cid).total > before) { logEv('미션', { u: uidOf(ws.cid), n: me.n, m: m.id }); stEv('mission'); stDay('ms:' + m.id); }
         sendMs(ws); scheduleLb();
       }
+    } else if (m.t === 'npc') {                        // 달이 상태 (운전자만)
+      if (ws.pid !== npcDriver) return;
+      Object.assign(npc, clean(m)); npc.on = true; npc.t = Date.now();
+      broadcast({ t: 'u', id: NPC_ID, n: NPC_NAME, x: npc.x, z: npc.z, ry: npc.ry, m: npc.m, sy: npc.sy, c: npc.c }, ws);
     } else if (m.t === 'pin') {
       send(ws, { t: 'pinok', ok: checkPin(ws.ip, m.pin) });
     } else if (m.t === 'staff') {
@@ -477,12 +504,13 @@ wss.on('connection', (ws, req) => {
     } else if (m.t === 'rel') {
       for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a);
     } else if (m.t === 's' && typeof m.s === 'string') {
-      const now = Date.now(); if (now - ws.lastSay < 300) return; ws.lastSay = now;
+      const isN = m.npc === 1 && ws.pid === npcDriver, now = Date.now();   // 달이의 말풍선은 운전자가 대신 보냄
+      if (now - (isN ? ws.lastNSay || 0 : ws.lastSay) < 300) return; if (isN) ws.lastNSay = now; else ws.lastSay = now;
       if (!SAY.has(normS(m.s))) return;                // 앱이 정한 문구가 아니면 전달하지 않음
-      broadcast({ t: 's', id, s: m.s.slice(0, 60), ms: num(m.ms, 1500, 5000, 2600) }, ws);
+      broadcast({ t: 's', id: isN ? NPC_ID : id, s: m.s.slice(0, 60), ms: num(m.ms, 1500, 5000, 2600) }, ws);
     }
   });
-  ws.on('close', () => { if (me.seen) { stEv('leave'); if (ws.joinAt) stEv('dur', Math.round((Date.now() - ws.joinAt) / 1000)); } if (me.seen) logEv('퇴장', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n }); for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a); players.delete(id); scheduleLb(); if (me.seen) broadcast({ t: 'bye', id }, ws); });
+  ws.on('close', () => { if (me.seen) { stEv('leave'); if (ws.joinAt) stEv('dur', Math.round((Date.now() - ws.joinAt) / 1000)); } if (me.seen) logEv('퇴장', { u: ws.cid ? uidOf(ws.cid) : '-', id, n: me.n }); for (const a of ANIMALS) if (a.hug === id) releaseAnimal(a); players.delete(id); if (npcDriver === id) { npcDriver = 0; npcElect(0); } scheduleLb(); if (me.seen) broadcast({ t: 'bye', id }, ws); });
   ws.on('error', () => {});
 });
 setInterval(() => { for (const c of wss.clients) c.cnt = 0; }, 1000);
@@ -511,7 +539,7 @@ const ANIMALS = [['rabbit', 150, 520], ['squirrel', 460, 540], ['chick', 300, 60
 const FOOD = { rabbit: 'grass', squirrel: 'acorn', chick: '-' };
 
 function releaseAnimal(a) {
-  const p = players.get(a.hug), pid = a.hug;
+  const p = byId(a.hug), pid = a.hug;
   a.hug = 0; a.hugT = 0; a.calm = 1.5; a.corner = 0;
   if (p) {
     p.hg = -1;
@@ -527,10 +555,11 @@ function releaseAnimal(a) {
 
 function animalsTick(dt) {
   const ps = [...players.values()].filter(p => p.seen);
+  if (npc.on && npcDriver) ps.push(npc);              // 달이도 사람처럼 (동물이 피하고, 먹이를 받고, 안기기도 함)
   for (const a of ANIMALS) {
     a.mv = 0;
     if (a.hug) {
-      const p = players.get(a.hug);
+      const p = byId(a.hug);
       if (!p || !p.seen) { releaseAnimal(a); continue; }
       a.x = p.x + Math.sin(p.ry) * .32; a.z = p.z + Math.cos(p.ry) * .32;
       a.hugT -= dt; if (a.hugT <= 0) releaseAnimal(a);
