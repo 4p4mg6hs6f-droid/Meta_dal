@@ -33,6 +33,7 @@ canvas{display:block;position:fixed;inset:0;width:100%;height:100%;touch-action:
 #bh{position:fixed;right:6px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);width:38px;height:38px;border:0;border-radius:50%;background:var(--ac);color:#fff;font-size:22px;font-weight:800;line-height:1;padding:0 0 3px;box-shadow:0 2px 10px rgba(0,0,0,.3);cursor:pointer;display:none;align-items:center;justify-content:center;z-index:3;animation:bhn 1.4s ease-in-out infinite}
 @keyframes bhn{50%{transform:translateX(4px)}}
 .b{position:fixed;left:0;top:0;background:var(--bub);color:var(--fg);padding:8px 15px;border-radius:19px;font-size:17px;white-space:nowrap;pointer-events:none;box-shadow:0 2px 6px rgba(0,0,0,.2)}
+.b.chat{white-space:normal;width:max-content;max-width:min(240px,70vw);text-align:center;line-height:1.35;font-size:15px;padding:8px 13px}
 .b.tag{background:rgba(246,239,220,.7);color:#333;font-size:16px;display:flex;align-items:center;gap:6px;padding:5px 12px 5px 6px}
 .b.tag .av{width:26px;height:26px;border-radius:50%;background:#7d806a;color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
 .b.tag .nm{display:inline-block;width:7.5em;overflow:hidden;white-space:nowrap}
@@ -456,7 +457,7 @@ function openCz(){panel('🎨 꾸미기',czItems())}
 function setCz(k,v){const need=czNeed(k,v);if((msv.total||0)<need){toast('점수가 '+need+'점이 넘어야 할 수 있어요');return}cz[k]=v;if(k==='o'){if(v==='acnl')cz.g='f';if(v==='boyStyle')cz.g='m'}if(k==='g'){const blk=v==='bf'||v==='bm';if(blk&&!/^mc[123]$/.test(cz.o))cz.o='mc1';if(!blk&&/^mc/.test(cz.o))cz.o='basic';if((cz.o==='acnl'&&v==='m')||(cz.o==='boyStyle'&&v==='f'))cz.o='basic'}rebuildMe();try{localStorage.setItem('czv1',JSON.stringify(cz))}catch(e){}openCz()}me.g.rotation.y=0;
 // 말풍선
 const bs=[];
-function say(p,txt,ms=2600,cls=''){if(p===me&&ms>0&&window.MPsay)window.MPsay(txt,ms);const e=document.createElement('div');e.className='b '+cls;e.textContent=txt;B.appendChild(e);const o={e,p};bs.push(o);if(ms)setTimeout(()=>{e.remove();bs.splice(bs.indexOf(o),1)},ms)}
+function say(p,txt,ms=2600,cls=''){if(p===me&&ms>0&&window.MPsay)window.MPsay(txt,ms);const e=document.createElement('div');e.className='b '+(cls||(String(txt).length>16?'chat':''));e.textContent=txt;B.appendChild(e);const o={e,p};bs.push(o);if(ms)setTimeout(()=>{e.remove();bs.splice(bs.indexOf(o),1)},ms)}
 // 이름 필터 (아이들이 쓰는 서비스라서 욕설·전화번호가 든 이름은 막아요. server.js 의 BADW 와 같은 목록)
 const BADW=['시발','씨발','씹','ㅅㅂ','ㅆㅂ','병신','ㅂㅅ','개새','새끼','좆','ㅈㄴ','지랄','ㅈㄹ','느금','니미','섹스','야동','자지','보지','걸레','창녀','fuck','shit','bitch','sex','porn','dick','pussy','nigg'];
 const badName=s=>{const raw=String(s),t=raw.toLowerCase().replace(/[\s._\-~!@#$%^&*()+=\[\]{}|\\:;"'<>,?\/0-9]/g,'');return BADW.some(w=>t.includes(w))||/\d{7,}/.test(raw.replace(/[\s-]/g,''))};
@@ -730,6 +731,7 @@ cv.addEventListener('pointermove',e=>{if(!dn||!e.buttons&&e.pointerType==='mouse
 cv.addEventListener('wheel',e=>{zoom=Math.min(1.6,Math.max(.6,zoom+e.deltaY*.001))});
 cv.addEventListener('pointerup',e=>{if(!dn||drag){dn=null;return}dn=null;
  ray.setFromCamera({x:e.clientX/innerWidth*2-1,y:-(e.clientY/innerHeight)*2+1},cam);
+ const no=NPC.person()||MP.R.get(NPC_ID);if(no&&ray.intersectObject(no.g,true).length){npcTap();return}   // 달이를 터치
  const h=ray.intersectObjects(clicks,false).find(x=>!x.object.userData.vis||x.object.userData.vis());if(h){h.object.userData.fn();return}
  const v=new THREE.Vector3();if(!ray.ray.intersectPlane(pl,v))return;const q=PX(v);
  if(ok(q[0],q[1]))run(async t=>{await go(q[0],q[1])})});
@@ -946,6 +948,7 @@ const MP=(()=>{
    else if(m.t==='view'){applyView(m.v)}
    else if(m.t==='games'){applyGames({[m.g]:m.on})}
    else if(m.t==='staff'){stRemote({[m.k]:{on:m.on,name:m.name}})}
+   else if(m.t==='npct'){NPC.tap(R.get(m.from)||null)}
    else if(m.t==='npcd'){if(m.on){rem(NPC_ID);NPC.onDriver(true,m.npc)}else NPC.onDriver(false)}
    else if(m.t==='u'&&m.id!==myId&&!(m.id===NPC_ID&&NPC.active()))add(m)
    else if(m.t==='an'){lastAn=performance.now();m.a.forEach((d,i)=>{const a=AN[i];if(!a)return;if(a.nx===undefined){a.x=d[0];a.z=d[1]}a.nx=d[0];a.nz=d[1];a.nmv=d[2];a.hugBy=d[3]})}
@@ -981,6 +984,28 @@ const MP=(()=>{
 const NPC_ID=1e9,NPC_NAME='달이',NPC_C={g:'m',h:'cat',o:'rain'};
 const NPC=(()=>{
  let L=null;
+ // ── 달이가 터치받았을 때 하는 말 (server.js 의 NPC_TALK 와 같은 문장이어야 말풍선이 전달돼요) ──
+ // 문자열 = 항상 가능 / ['g:게임id', 글] = 그 게임이 켜져 있을 때 / ['x:게임id', 글] = 크리스마스 뷰이고 그 게임이 켜져 있을 때
+ const NL={
+  gen:['안녕 반가워! 여기 너무 재밌는 것 같아 😊','나는 달이야! 병원을 구경하는 중이야 🌙','오늘은 어디부터 가 볼까? 🤔','같이 돌아다니면 더 재밌을 것 같아!','여기 친구들이 다 친절해서 좋아 💕','구석구석 다녀 보면 신기한 게 많아 👀'],
+  hint:['😊 버튼을 누르면 인사랑 박수를 할 수 있어! 나도 따라 할게 👋','🎨 꾸미기에서 모자를 바꿔 봤어? 난 고양이 귀가 좋아 😺','미션 점수를 모으면 새 모습이 열린대 🎯','내 머리 위 이름표를 누르면 이름을 바꿀 수 있어 ✏️','아래 버튼 줄은 옆으로 밀면 더 있어 ›','매일 미션을 다 하면 보너스 점수를 준대 ⭐',
+   ['x:snowman','눈사람 게임 좀 복잡한 것 같아. 나쁜 음식은 터치해서 튕겨 내야 해 🍬'],['x:snowman','크리스마스엔 아기 눈사람이 파티에 초대해 줘 ⛄']],
+  ctx:{
+   recep:['접수 선생님 너무 멋져! 😎','접수 선생님은 언제나 웃으면서 반겨 주셔 😊','여기서 접수하면 진료받으러 가는 거야!','접수 선생님 뒤 게시판에 소식이 붙어 있어 📋'],
+   news:['게시판에 진료 시간이 적혀 있어 📋','목요일이랑 일요일은 병원이 쉬는 날이래!','전화로 예약하고 오면 기다리는 시간이 짧대 📞'],
+   sit:['여기 대기실 의자가 푹신푹신해서 너무 좋아 😌','의자에 앉아서 기다리는 시간도 안 지루해!','이 의자에 앉으면 괜히 기분이 좋아져 ✨'],
+   cafe:['카페 대기실은 조용하고 아늑해서 좋아 ☕','여기 앉아 있으면 시간 가는 줄 몰라~','카페 의자는 등받이가 있어서 편해 😴'],
+   read:['이 책은 달님 이야기가 나와서 좋아 🌙','책을 읽으면 마음이 차분해져 📚','계단 옆 책꽂이에 책이 엄청 많아!'],
+   steth:['의사 선생님이 청진기를 대면 하나도 안 무서워 🩺','의사 선생님 목소리가 다정해서 좋아 😊','진료받고 나면 "아주 건강해요!" 하셔서 뿌듯해 👍'],
+   shot:['주사 하나도 안 아프지 않았어? 💉','난 주사 맞을 때 눈 질끈 감고 참았어 💪','주사 선생님이 칭찬해 주면 기분 최고야 ⭐',['g:injection','핑크 주사 선생님께 말을 걸면 주사 놓기 게임을 할 수 있어! 💉'],['g:injection','주사 놓기 게임은 혈관이 또렷할 때 눌러야 해 👀']],
+   xray:['엑스레이 찍을 땐 숨을 크게 들이쉬어야 해 🫁','찰칵 소리가 나면 사진이 찍힌 거야 📸'],
+   iv:['수액방 침대에 누우면 잠이 솔솔 와 😴','수액이 똑똑 떨어지는 소리가 신기해 💧'],
+   snack:['간식장에 맛있는 게 한가득이야 🍪','간식을 먹으면 힘이 번쩍 나!','난 간식 중에 쿠키가 제일 좋아 🍪'],
+   benchL:[['g:tilehop','벤치에 앉으면 산책을 할 수 있더라! 🚶'],['g:tilehop','산책 게임은 노래 박자에 맞춰 타일 위에 착지해야 해 🎶'],'이 벤치에 앉아 있으면 바람이 시원해 🍃'],
+   benchR:[['g:jumprope','오른쪽 벤치에 줄넘기 줄이 놓여 있어! 🪢'],['g:jumprope','줄넘기 게임 해봤어? 5단계는 너무 어렵더라 😵'],['g:jumprope','줄넘기를 하면 키가 쑥쑥 크는 느낌이야 🌱'],'이 벤치에 앉아 있으면 바람이 시원해 🍃'],
+   acorn:['나무 아래에서 도토리를 주울 수 있어 🌰','도토리를 들고 있으면 다람쥐가 다가와 🐿️','다람쥐에게 도토리를 주면 정말 좋아해!'],
+   grass:['풀숲에서 풀을 뽑아서 토끼에게 줘 봐 🐰','토끼는 풀을 정말 좋아해 🌿','풀을 들고 가만히 있으면 토끼가 와서 먹어!'],
+   animal:['동물들은 가까이 가면 도망가 😅','동물이 구석에 몰리면 꼭 안아 줄 수 있대 🥰','토끼 머리띠를 하면 토끼가 덜 도망가더라 🐰']}};
  const rnd=(a,b)=>a+Math.random()*(b-a),pickOf=a=>a[Math.floor(Math.random()*a.length)],r3=v=>Math.round(v*1000)/1000;
  const shuffle=a=>{const b=a.slice();for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]]}return b};
  // 가방 뽑기: 한 바퀴를 다 돌아야 같은 걸 또 해요 → 랜덤인 듯하지만 골고루, 구석구석
@@ -1005,7 +1030,7 @@ const NPC=(()=>{
  const NAMES=['recep','news','sit','sit','steth','shot','xray','iv','snack','cafe','read','bench','acorn','acorn','grass','grass'];
  const cur=()=>PX({x:L.x,z:L.z});
  const npcRoute=(a,b)=>{const r=route(a,b);return r.length===1&&blk(a,b)?null:r};
- const sayN=(txt,ms=2400)=>{if(!txt)return;say(L.p,txt,ms);MP.send({t:'s',s:txt,ms,npc:1})};
+ const sayN=(txt,ms)=>{if(!txt)return;ms=ms||Math.min(5000,2400+Math.max(0,txt.length-8)*60);say(L.p,txt,ms);MP.send({t:'s',s:txt,ms,npc:1})};
  const setPos=px=>{const w=P(px[0],px[1]);L.x=w.x;L.z=w.z};
  function stand(o,dist){const c=cur(),base=Math.atan2(c[1]-o.py,c[0]-o.px);
   for(const off of [0,.5,-.5,1,-1,1.6,-1.6,2.2,-2.2,3.14])for(const dd of [dist,dist+16]){const a=base+off,x=o.px+Math.cos(a)*dd,y=o.py+Math.sin(a)*dd;if(ok(x,y))return[x,y]}
@@ -1032,13 +1057,13 @@ const NPC=(()=>{
   let da=Math.atan2(dx,dz)-L.ry;da=Math.atan2(Math.sin(da),Math.cos(da));L.ry+=da*Math.min(1,dt*10);
   if(d<=st){L.x=tg.x;L.z=tg.z;L.path.shift();return !L.path.length}
   L.x+=dx/d*st;L.z+=dz/d*st;return false}
- function faceTo(h,dt){let da=Math.atan2(h.g.position.x-L.x,h.g.position.z-L.z)-L.ry;da=Math.atan2(Math.sin(da),Math.cos(da));L.ry+=da*Math.min(1,dt*8)}
- const still=()=>L.st&&(L.st.act==='sit'||L.st.act==='read')?L.st.act:'idle';
+ function faceTo(h,dt){if(L.mode==='lie')return;let da=Math.atan2(h.g.position.x-L.x,h.g.position.z-L.z)-L.ry;da=Math.atan2(Math.sin(da),Math.cos(da));L.ry+=da*Math.min(1,dt*8)}
+ const still=()=>L.st&&(L.st.act==='sit'||L.st.act==='read'||L.st.act==='lie')?L.st.act:'idle';
  const wander=()=>{const c=cur();let g=L.wbag();if(Math.hypot(g[0]-c[0],g[1]-c[1])<50)g=L.wbag();return[{go:g},{act:'idle',t:rnd(.4,1.6)}]};
  function skip(){L.hold='';L.steps=[];L.si=0;L.st=null;L.path=[];L.pauseT=.5}
  function advance(){L.si++;L.st=L.steps[L.si];if(!L.st){L.pauseT=rnd(.3,1.2)}}
  function newTask(){let steps;
-  if(L.wq>0){L.wq--;steps=wander()}else{steps=TASKS[L.bag()]();L.wq=1+(Math.random()<.5?1:0)}
+  if(L.wq>0){L.wq--;L.taskName='';steps=wander()}else{const nm=L.bag();L.taskName=nm;steps=TASKS[nm]();L.wq=1+(Math.random()<.5?1:0)}
   L.steps=steps;L.si=0;L.st=steps[0]}
  function run(dt){
   if(L.pauseT>0){L.pauseT-=dt;L.mode='idle';return}
@@ -1062,12 +1087,43 @@ const NPC=(()=>{
   for(const h of humans()){
    const dx=h.g.position.x-L.x,dz=h.g.position.z-L.z,d=Math.hypot(dx,dz),m=h.mode,pm=L.pm.get(h);L.pm.set(h,m);
    if(EM[m]&&pm!==m&&d<6&&!EM[L.rm]){L.rm=m;L.rt=EM[m][1]+.15;L.rf=h;sayN(EM[m][0],2200);return}
-   if(d<2.4&&L.rt<=0&&!EM[m]&&(L.cool.get(h)||0)<L.clk){L.rm='';L.rt=rnd(2.5,4.5);L.rf=h;L.cool.set(h,L.clk+rnd(25,40));return}}}
+   if(d<2.4&&L.rt<=0&&L.talkT<=0&&!EM[m]&&(L.cool.get(h)||0)<L.clk){L.rm='';L.rt=rnd(2.5,4.5);L.rf=h;L.cool.set(h,L.clk+rnd(25,40));return}}}
+
+ // ── 터치받으면: 멈춰서 기다리다가, 아바타가 다가오면 말해요. 하는 일·가까운 곳에 맞는 말을 먼저, 터치할 때마다 다른 말 ──
+ const gate=g=>!g||(g.startsWith('g:')?gameOn(g.slice(2)):(snowOn&&gameOn(g.slice(2))));
+ const ent=e=>typeof e==='string'?['',e]:e;
+ function zones(){const c=cur(),x=c[0],y=c[1],d=(a,b)=>Math.hypot(x-a,y-b),z=[];
+  if(d(80,300)<110)z.push('recep');
+  if(d(94,80)<110)z.push('shot');
+  if(x>=196&&x<340&&y>40&&y<300&&d(264,184)<170)z.push('sit');
+  if(d(166,240)<90)z.push('snack');
+  if(x<194&&y<0)z.push('cafe');if(x>=194&&x<340&&y<0)z.push('iv');
+  if(x>341&&y>165&&y<345)z.push('xray');if(x>341&&y<165)z.push('steth');
+  if(d(-245,300)<120)z.push('benchL');if(d(740,300)<120)z.push('benchR');
+  if(treePos.some(o=>Math.hypot(o.px-x,o.py-y)<120))z.push('acorn');
+  if(tuftPos.some(o=>Math.hypot(o.px-x,o.py-y)<120))z.push('grass');
+  if(AN.some(a=>Math.hypot(a.x-L.x,a.z-L.z)<4))z.push('animal');
+  return z}
+ function ctxKeys(){const k=[];
+  if(L.hold)k.push(L.hold);
+  if(L.st&&L.taskName&&L.taskName!=='bench')k.push(L.taskName);
+  zones().forEach(z=>{if(!k.includes(z))k.push(z)});return k}
+ function pickLine(){
+  const fresh=a=>a.map(ent).filter(e=>gate(e[0])&&!L.said.has(e[1])).map(e=>e[1]);
+  let pool=[];ctxKeys().forEach(k=>{pool=pool.concat(NL.ctx[k]||[])});
+  let c=fresh(pool);                                      // 1) 지금 하는 일·가까운 곳 이야기를 먼저
+  if(!c.length)c=fresh(NL.hint.concat(NL.gen));            // 2) 다 했으면 숨은 요소 힌트·일상 이야기
+  if(!c.length){L.said.clear();c=fresh(pool.length?pool:NL.gen)}   // 3) 전부 했으면 처음부터
+  const t=pickOf(c);L.said.add(t);return t}
+ function nearestHuman(){let b=null,bd=1e9;humans().forEach(h=>{const d=Math.hypot(h.g.position.x-L.x,h.g.position.z-L.z);if(d<bd){bd=d;b=h}});return b}
+ function talkCheck(){const w=L.talkWho||nearestHuman();if(!w)return;
+  if(Math.hypot(w.g.position.x-L.x,w.g.position.z-L.z)<2.6){sayN(pickLine());L.spoke=true;L.talkT=Math.min(L.talkT,7)}}   // 말한 뒤 7초쯤 더 있다가 다시 돌아다녀요
  function send(){const st={t:'npc',x:r3(L.x),z:r3(L.z),ry:r3(L.ry),m:L.mode,sy:L.sy,hd:L.hold,c:NPC_C},s=JSON.stringify(st);
   L.sendT-=.1;if(s!==L.last||L.sendT<=0){MP.send(st);L.last=s;L.sendT=3}}   // 바뀔 때, 안 바뀌어도 3초마다 (서버가 살아있는지 확인용)
  function tick(dt){if(!L)return;L.clk+=dt;
   react();
   if(L.rt>0){L.rt-=dt;if(L.rf)faceTo(L.rf,dt);L.mode=L.rm||still()}
+  else if(L.talkT>0){L.talkT-=dt;const w=L.talkWho||nearestHuman();if(w)faceTo(w,dt);L.mode=still();if(!L.spoke)talkCheck()}
   else{L.rm='';L.rf=null;run(dt)}
   L.acc+=dt;if(L.acc>=.1){L.acc=0;send()}}
  function draw(){if(!L)return;const p=L.p,g=p.g,m=L.mode;p.mode=m;
@@ -1079,13 +1135,23 @@ const NPC=(()=>{
   const tag=mkTag(p,NPC_NAME,false);tag.e.querySelector('.av').textContent='🤖';
   const sp=P(203,170);
   L={p,tag,x:state?state.x:sp.x,z:state?state.z:sp.z,ry:state?state.ry:Math.PI,mode:'idle',sy:.07,path:[],steps:[],si:0,st:null,t:0,goT:0,pauseT:1,rt:0,rm:'',rf:null,hold:'',chaseT:0,repath:0,rpA:null,wq:0,clk:0,acc:0,sendT:0,last:'',
-   pm:new WeakMap(),cool:new WeakMap(),bag:bagOf(NAMES),wbag:bagOf(HB.filter(h=>ok(h[0],h[1])))}}
+   said:new Set(),talkT:0,talkWho:null,spoke:false,taskName:'',pm:new WeakMap(),cool:new WeakMap(),bag:bagOf(NAMES),wbag:bagOf(HB.filter(h=>ok(h[0],h[1])))}}
  function stop(){if(!L)return;S.remove(L.p.g);const i=bs.indexOf(L.tag);if(i>=0)bs.splice(i,1);L.tag.e.remove();L=null}
  return{tick,draw,stop,active:()=>!!L,person:()=>L&&L.p,
   onDriver:(on,state)=>{if(on)start(state);else stop()},
   onEat:a=>{if(!L||!L.hold)return;L.hold='';L.rm='feed';L.rt=2.2;L.rf=a;sayN(a.type==='rabbit'?'토끼야, 풀 먹어~ 🌿':'다람쥐야, 도토리 먹어~ 🌰',2200)},
   onHug:()=>{if(!L)return;L.rm='hug';L.rt=4.5;L.rf=null;sayN('꼭 안았어요 💕',2500)},
-  onRel:()=>{if(L&&L.rm==='hug')L.rt=0}}})();
+  onRel:()=>{if(L&&L.rm==='hug')L.rt=0},
+  tap:who=>{if(!L)return;L.talkT=30;L.talkWho=who||null;L.spoke=false;talkCheck()}}})();
+
+// 달이를 터치하면: 달이는 멈춰서 기다리고(모든 접속자 화면에서), 내 아바타는 달이 곁으로 걸어가요. 가까이 가면 달이가 말해요.
+let npcTapT=0;
+function npcTap(){const o=NPC.person()||MP.R.get(NPC_ID);if(!o)return;
+ const now=Date.now();if(now-npcTapT<600)return;npcTapT=now;
+ if(NPC.active())NPC.tap(me);else MP.send({t:'npct'});
+ run(async t=>{const c=PX(o.g.position),sp=standSpot({px:c[0],py:c[1]},55);
+  if(!await go(sp[0],sp[1]))return;if(t!==token)return;
+  face(Math.atan2(o.g.position.x-me.g.position.x,o.g.position.z-me.g.position.z))})}
 // ===== 미니게임 (게임마다 frame=병원 위에 겹쳐서, page=페이지 이동 중 선택) =====
 // ★ 새 게임 추가 방법: ① games/새게임.html 넣기 ② 아래 GAMES 에 한 줄 추가(name 은 설정창에 보이는 이름)
 //   ③ server.js 의 GAMES(점수 규칙)에 같은 id 한 줄 추가 ④ 입구(NPC·물건)에서 openGame('id') 호출 + gameOn('id') 확인
