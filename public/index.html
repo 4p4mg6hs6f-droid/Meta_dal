@@ -470,11 +470,11 @@ const myTag=mkTag(me,myName,true);
 function openName(){panel('✏️ 이름 바꾸기',['<input id="nmi" maxlength="24" value="'+myName.replace(/"/g,'&quot;')+'" placeholder="별명 (최대 24글자)">','<span style="opacity:.8;font-size:12.5px">🙅 진짜 이름이나 전화번호는 쓰지 말고, 별명으로 지어 주세요!</span>','<button class="chip on" onclick="saveName()">저장</button>']);setTimeout(()=>{const i=document.getElementById('nmi');if(i){i.focus();i.select()}},60)}
 function saveName(){const v=document.getElementById('nmi').value.trim().slice(0,24);if(v&&badName(v)){toast('이 이름은 쓸 수 없어요. 다른 별명을 지어 주세요 🙏');return}if(v){myName=v;setName(myTag,v);try{localStorage.setItem('czname',v)}catch(e){}}pn.style.display='none'}
 function quitApp(idle){
-  MP.disconnect();
+  MP.disconnect();SLEEP.bye=true;sleepAudio();
   document.getElementById('byeMsg').textContent=idle===true?'😴 5분 동안 움직임이 없어서 나왔어요':'👋 달 소아청소년과를 나왔어요';
   if(idle!==true){try{window.close()}catch(e){}}
   setTimeout(()=>{document.getElementById('bye').style.display='flex'},idle===true?0:200)}
-function comeBack(){document.getElementById('bye').style.display='none';lastAct=Date.now();MP.reconnect()}
+function comeBack(){document.getElementById('bye').style.display='none';lastAct=Date.now();SLEEP.bye=false;wakeAudio();MP.reconnect()}
 // 5분간 아무 조작이 없으면 자동 나가기
 const IDLE_MS=5*60*1000;let lastAct=Date.now();
 const act=()=>{lastAct=Date.now()};
@@ -527,7 +527,7 @@ const TIPS=['바닥을 터치하면 걸어가요','풀·나무를 터치하면 �
 {let ti=0;const tm=document.getElementById('tm'),tc=document.getElementById('tc');
  const mkT=(i,y)=>{const e=document.createElement('span');e.className='t';e.textContent=TIPS[i];e.style.transform='translateY('+y+')';tm.appendChild(e);return e};
  let cur=mkT(0,'0');tc.textContent='1/'+TIPS.length;
- setInterval(()=>{ti=(ti+1)%TIPS.length;const nx=mkT(ti,'110%'),old=cur;nx.getBoundingClientRect();
+ setInterval(()=>{if(document.hidden)return;ti=(ti+1)%TIPS.length;const nx=mkT(ti,'110%'),old=cur;nx.getBoundingClientRect();
   old.style.transform='translateY(-110%)';old.style.opacity='0';nx.style.transform='translateY(0)';cur=nx;tc.textContent=(ti+1)+'/'+TIPS.length;setTimeout(()=>old.remove(),600)},5000);
  document.getElementById('tip').addEventListener('click',()=>panel('💡 이용 안내',TIPS.map((t,i)=>'<b>'+(i+1)+'.</b> '+t)))}
 // ===== 미션 =====
@@ -565,7 +565,7 @@ function openFriends(){
  const rowTop=LB.top.length?LB.top.map((e,i)=>'<div class="mi fr'+(myUid&&e[0]===myUid?' me':'')+'"><span class="rk">'+(MEDAL[i]||(i+1))+'</span><span class="nm">'+esc(e[1])+(myUid&&e[0]===myUid?'<em class="mebadge">나</em>':'')+'</span><b class="pt">'+e[2]+'점</b></div>').join(''):'<div class="mi fr"><span class="nm" style="opacity:.6">'+(live?'아직 점수를 얻은 친구가 없어요. 미션을 해 보세요!':'서버에 연결되면 순위가 보여요')+'</span></div>';
  panel(PANEL_FR,['<div class="mcat"><div class="mh">👥 지금 놀러 온 친구들<i>'+(live&&LB.on.length?LB.on.length:1)+'명</i></div>'+rowOn+'</div>','<div class="mcat gold"><div class="mh">🏆 명예의 전당 TOP 10<i>누적 점수</i></div>'+rowTop+'</div>'])}
 document.getElementById('msn').addEventListener('click',openMs);
-msUpd();setInterval(msUpd,60000);
+msUpd();setInterval(()=>{if(!document.hidden)msUpd()},60000);
 // 하단 버튼 줄이 옆으로 더 있으면 ›(더 보기) 버튼을 보여줘요
 const barEl=document.getElementById('bar'),bhEl=document.getElementById('bh');
 function barHint(){bhEl.style.display=(barEl.scrollLeft+barEl.clientWidth<barEl.scrollWidth-8)?'flex':'none'}
@@ -648,8 +648,16 @@ muteUi();
 function mkCtx(){const c=new(window.AudioContext||window.webkitAudioContext)();
  try{const b=c.createBuffer(1,Math.max(1,c.sampleRate/10|0),c.sampleRate),n=c.createBufferSource();n.buffer=b;n.loop=true;n.connect(c.destination);n.start()}catch(e){}  // 무음 반복 재생: 사파리가 오디오를 재우지 않게
  return c}
-function aud(){if(muted)return null;try{if(!audCtx||audCtx.state==='closed')audCtx=mkCtx();if(audCtx.state!=='running')audCtx.resume().catch(()=>{})}catch(e){}return audCtx}
-function audUnlock(){if(muted)return;try{if(audCtx&&(audCtx.state==='interrupted'||audCtx.state==='closed')){try{audCtx.close()}catch(e){}audCtx=null}aud()}catch(e){}}
+// 탭이 가려졌거나 '나가기' 화면일 때는 소리를 완전히 멈춰요 (aud()가 null 을 돌려주면 모든 소리가 조용해짐)
+const SLEEP={hid:document.hidden,bye:false},asleep=()=>SLEEP.hid||SLEEP.bye;
+function aud(){if(muted||asleep())return null;try{if(!audCtx||audCtx.state==='closed')audCtx=mkCtx();if(audCtx.state!=='running')audCtx.resume().catch(()=>{})}catch(e){}return audCtx}
+function audUnlock(){if(muted||asleep())return;try{if(audCtx&&(audCtx.state==='interrupted'||audCtx.state==='closed')){try{audCtx.close()}catch(e){}audCtx=null}aud()}catch(e){}}
+function sleepAudio(){   // 부모 화면의 소리 + 열려 있는 미니게임(iframe)의 소리까지 일시정지
+ try{if(audCtx&&audCtx.state==='running')audCtx.suspend()}catch(e){}
+ try{if(gameFr)gameFr.contentWindow.eval('if(typeof AC!=="undefined"&&AC&&AC.state==="running")AC.suspend()')}catch(e){}}
+function wakeAudio(){
+ if(!asleep())audUnlock();
+ try{if(gameFr&&!SLEEP.bye&&!SLEEP.hid)gameFr.contentWindow.eval('if(typeof AC!=="undefined"&&AC&&AC.state==="suspended")AC.resume()')}catch(e){}}
 function clapSnd(v=1){const c=aud();if(!c)return;try{const n=Math.floor(c.sampleRate*.12),b=c.createBuffer(1,n,c.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=Math.random()*2-1;
  const src=c.createBufferSource();src.buffer=b;const f=c.createBiquadFilter();f.type='bandpass';f.frequency.value=1200;f.Q.value=1.5;
  const g=c.createGain(),t=c.currentTime;g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.001);g.gain.exponentialRampToValueAtTime(.001,t+.081);g.gain.linearRampToValueAtTime(0,t+.101);
@@ -703,7 +711,7 @@ function bgNote(f,t){const c=BG.c,o=c.createOscillator(),g=c.createGain();o.type
  g.gain.setValueAtTime(.0001,t);g.gain.linearRampToValueAtTime(pk,t+.1);g.gain.exponentialRampToValueAtTime(pk*.5,t+.3333);g.gain.exponentialRampToValueAtTime(.0001,t+1.5333);
  o.connect(g);g.connect(BG.bus);o.start(t);o.stop(t+1.6)}
 function bgApply(tc){if(BG.out)BG.out.gain.setTargetAtTime(BG_LV[bgPos]*BG_BASE,BG.c.currentTime,tc)}
-function bgTick(){if(gameOpen){if(BG.out)BG.out.gain.setTargetAtTime(0,BG.c.currentTime,.1);return}if(bgPos===0||muted)return;const c=aud();if(!c||c.state!=='running')return;
+function bgTick(){if(asleep())return;if(gameOpen){if(BG.out)BG.out.gain.setTargetAtTime(0,BG.c.currentTime,.1);return}if(bgPos===0||muted)return;const c=aud();if(!c||c.state!=='running')return;
  if(BG.c!==c)bgBuild(c);
  if(!BG.t0)BG.t0=performance.now();if(performance.now()-BG.t0<3000)return;   // 소리가 켜진 뒤 몇 초 있다가 시작
  if(!BG.next){BG.next=c.currentTime+.2;bgApply(1.5)}
@@ -919,7 +927,7 @@ const MP=(()=>{
  const q=new URLSearchParams(location.search);
  const url=q.get('ws')||window.WS_URL||((location.protocol==='https:'?'wss://':'ws://')+location.host+'/ws');
  const VER='v7';
- const R=new Map();let ws=null,myId=null,tries=0,opened=false,lastSent='',acc=0,full=0,gaveUp=false;
+ const R=new Map();let ws=null,myId=null,tries=0,opened=false,lastSent='',acc=0,full=0,gaveUp=false,sleeping=false;
  const stat=document.createElement('div');stat.id='mps';stat.title=VER;stat.textContent='⏳ 서버 깨우는 중…';document.getElementById('trow').appendChild(stat);
  stat.addEventListener('click',()=>{if(gaveUp){gaveUp=false;tries=0;stat.textContent='⏳ 서버 깨우는 중…';connect()}else openFriends()});
  const rd=v=>Math.round(v*1000)/1000;
@@ -961,14 +969,17 @@ const MP=(()=>{
    if(ev&&ev.code===1013){   // 서버 정원(50명)이 찼을 때: 안내를 띄우고 15초마다 다시 시도
     stat.textContent='🈵 병원이 꽉 찼어요';if(!full)toast('지금 병원이 꽉 찼어요 😢 자리가 나면 자동으로 들어가요');
     full++;if(full<=40&&!manual)setTimeout(connect,15000);return}
-   stat.textContent='⚪ 오프라인';retry()};
+   if(!sleeping)stat.textContent='⚪ 오프라인';retry()};
   ws.onerror=()=>{}}
  let manual=false;
  // 서버가 잠들어 있으면 깨어나는 데 1분 넘게 걸려요: 처음 연결은 약 100초 동안 계속 다시 시도
  function retry(){if(manual)return;tries++;if(!opened&&tries>12){gaveUp=true;stat.textContent='⚪ 오프라인 (눌러서 다시 연결)';return}
   stat.textContent=opened?'🔄 다시 연결 중…':'⏳ 서버 깨우는 중…';setTimeout(connect,Math.min(10000,2000*tries))}
  function disconnect(){manual=true;if(ws){try{ws.close()}catch(e){}}[...R.keys()].forEach(rem);NPC.stop();stat.textContent='⚪ 오프라인'}
- function reconnect(){manual=false;tries=0;opened=true;gaveUp=false;if(!ws||ws.readyState>1)connect()}
+ function reconnect(){sleeping=false;manual=false;tries=0;opened=true;gaveUp=false;if(!ws||ws.readyState>1)connect()}
+ // 탭이 오래(1분) 가려져 있으면 서버 연결을 끊고(쉬는 중), 돌아오면 자동으로 다시 들어가요
+ function pause(){if(sleeping)return;sleeping=true;manual=true;if(ws){try{ws.close()}catch(e){}}[...R.keys()].forEach(rem);NPC.stop();stat.textContent='💤 쉬는 중'}
+ function wake(){if(!sleeping)return;stat.textContent='⏳ 서버 깨우는 중…';reconnect()}
  window.MPsay=(txt,ms)=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify({t:'s',s:txt,ms}))};
  function tick(dt){
   acc+=dt;if(acc>=.1){acc=0;if(ws&&ws.readyState===1){const i=info(),s=JSON.stringify(i);if(s!==lastSent){ws.send(JSON.stringify(Object.assign({t:'u'},i)));lastSent=s}}}
@@ -977,7 +988,7 @@ const MP=(()=>{
    let da=p.try-(g.rotation.y-(p.yo||0));da=Math.atan2(Math.sin(da),Math.cos(da));g.rotation.y+=da*Math.min(1,dt*12);
    const m=p.mode;g.position.y=m==='lie'?.8:(m==='sit'||m==='read')?(p.sy??.07):m==='walk'?Math.abs(Math.sin(T*10))*.05:m==='cheer'?Math.abs(Math.sin(T*7))*.32:0;
    g.rotation.x=m==='lie'?-Math.PI/2:(p.tilt||0);if(p.book)p.book.visible=m==='read';pose(p,T)})}
- connect();return{tick,R,live:()=>performance.now()-lastAn<2500,myId:()=>myId,send:o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))},disconnect,reconnect,on:()=>!!ws&&ws.readyState===1}})();
+ connect();return{tick,R,live:()=>performance.now()-lastAn<2500,myId:()=>myId,send:o=>{if(ws&&ws.readyState===1)ws.send(JSON.stringify(o))},disconnect,reconnect,pause,wake,on:()=>!!ws&&ws.readyState===1}})();
 // ===== 자동 아바타 '달이' =====
 // 접속한 사람 중 한 명(번호가 가장 작은 사람)의 브라우저가 달이를 대신 움직이고, 서버가 모두에게 위치를 전달해요.
 // 그 사람이 나가면 다음 사람이 이어받아요. 점수·미션·접속 기록·게임과는 아무 상관이 없어요 (위치만 보냄).
@@ -1374,6 +1385,12 @@ function loop(now){requestAnimationFrame(loop);if(document.hidden)return;if(!bus
  cam.position.lerp(new THREE.Vector3(c.x+Math.sin(camA)*d,h,c.z+Math.cos(camA)*d),1-Math.pow(.9,dt*60));cam.lookAt(c.x,.5,c.z);
  bs.forEach(o=>{const v=o.p.g.position.clone();v.y+=o.p.h;v.project(cam);o.e.style.transform=`translate(-50%,-100%) translate(${(v.x*.5+.5)*innerWidth}px,${(-v.y*.5+.5)*innerHeight-4}px)`});
  R.render(S,cam)}
+// 탭이 가려지면 소리·연결·애니메이션을 모두 멈추고, 돌아오면 이어서 시작해요
+let hidT=null;
+function onVis(){
+ if(document.hidden){SLEEP.hid=true;sleepAudio();clearTimeout(hidT);hidT=setTimeout(()=>{if(document.hidden&&!SLEEP.bye)MP.pause()},60000)}
+ else if(SLEEP.hid){clearTimeout(hidT);SLEEP.hid=false;last=performance.now();lastAct=Date.now();wakeAudio();if(!SLEEP.bye)MP.wake()}}
+document.addEventListener('visibilitychange',onVis);addEventListener('pageshow',onVis);
 setNight(night);requestAnimationFrame(loop);
 setTimeout(()=>say(man,'어서 오세요~ 😊',3000),600);
 setTimeout(()=>run(async t=>{me.mode='hi';say(me,'안녕! 👋',2600);await sleep(2800);if(t!==token)return;me.mode='idle'}),900);
